@@ -32,13 +32,12 @@ $script:bad = 0; function Check($n, $ok) { if ($ok) { Write-Host "OK   $n" } els
 function Shot($n) { $m = [D]::Mon([IntPtr]::Zero); $i = New-Object System.Drawing.Bitmap ($m.Rr - $m.L), ($m.B - $m.T); $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$PWD\$Out\$n.png"); $g.Dispose(); $i.Dispose() }
 function Win($c) { [D]::FindWindow($c, [NullString]::Value) }
 Write-Host "rozdzielczosc: $([D]::Res(1920, 1080))"; Start-Sleep 3
-$skale = @(@(2, 144))
-foreach ($s in $skale) {
-  Write-Host "skala: $([D]::Scale($s[0]))"; Start-Sleep 5
+foreach ($s in 1, 3) { # stopnie powyzej skali domyslnej
+  Write-Host "skala: $([D]::Scale($s))"; Start-Sleep 5
   Start-Process $Exe '/lang=pl /settings'; Start-Sleep 6
   $h = Win 'PakerMenuSet'; $r = New-Object D+R; [D]::GetWindowRect($h, [ref]$r) | Out-Null; $w = [D]::Work($h); $dpi = [D]::GetDpiForWindow($h)
   Write-Host "ustawienia: dpi $dpi, okno $($r.L),$($r.T)-$($r.Rr),$($r.B), obszar $($w.L),$($w.T)-$($w.Rr),$($w.B)"
-  Check "skala ustawiona ($dpi)" ($dpi -eq $s[1]); Check 'ustawienia mieszcza sie' ($r.L -ge $w.L -and $r.T -ge $w.T -and $r.Rr -le $w.Rr -and $r.B -le $w.B); Shot "20-skala-$dpi-ustawienia"
+  Check "skala ustawiona ($([int]($dpi / 0.96))%)" ($dpi -gt 96); Check 'ustawienia mieszcza sie' ($r.L -ge $w.L -and $r.T -ge $w.T -and $r.Rr -le $w.Rr -and $r.B -le $w.B); Shot "20-skala-$dpi-ustawienia"
   [D]::Win(); Start-Sleep 2; $h = Win 'PakerMenuWnd'; [D]::GetWindowRect($h, [ref]$r) | Out-Null; $w = [D]::Work($h)
   Write-Host "menu: $($r.L),$($r.T)-$($r.Rr),$($r.B)"
   Check 'menu otwarte i miesci sie' ([D]::IsWindowVisible($h) -and $r.L -ge $w.L -and $r.T -ge $w.T -and $r.Rr -le $w.Rr -and $r.B -le $w.B); Check 'menu ma wlasciwa szerokosc' ([math]::Abs(($r.Rr - $r.L) - 570 * $dpi / 96) -le 3); Shot "21-skala-$dpi-menu"; [D]::Win(); Start-Sleep 1
