@@ -37,7 +37,7 @@ using std::min; using std::max;
 #include <unordered_map>
 #include <cstdio>
 typedef std::wstring ws;
-#define VER L"0.2.0"
+#define VER L"0.3.0"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -570,6 +570,8 @@ static LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, D
         case VK_LEFT: if (!empty) break; if (g_area == A_PWRMENU) g_area = A_PWR; else if (g_area == A_RIGHT || g_area == A_PWR) { g_area = A_NONE; move(1); } else if (g_area == A_LIST && g_rows[g_idx].kind == R_FOLDER && g_open.count(g_rows[g_idx].node->key)) activate(false); InvalidateRect(g_menu, 0, 0); return 0;
         }
     }
+    if (m == WM_PAINT && !GetWindowTextLengthW(h)) { // podpowiedz czytelna takze w ciemnym motywie
+        LRESULT z = DefSubclassProc(h, m, w, l); HDC dc = GetDC(h); RECT r; GetClientRect(h, &r); r.left += S(2); HideCaret(h); text(dc, T(L"Wyszukaj programy i ustawienia", L"Search programs and settings"), r, g_t.dim, g_f); SelectObject(dc, GetStockObject(SYSTEM_FONT)); ShowCaret(h); ReleaseDC(h, dc); return z; }
     if (m == WM_CHAR && (w == VK_RETURN || w == VK_ESCAPE || w == VK_TAB)) return 0;
     if (m == WM_CHAR && w == 127) { SetWindowTextW(h, L""); return 0; } // Ctrl+Backspace
     if (m == WM_MOUSEWHEEL) return SendMessageW(g_menu, m, w, l);
@@ -580,7 +582,7 @@ static LRESULT CALLBACK menuProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_PAINT: paintBuf(h, paintMenu); return 0; case WM_ERASEBKGND: return 1;
     case WM_ACTIVATE: if (LOWORD(w) == WA_INACTIVE) { if (!g_popup) hideMenu(); } else SetFocus(g_edit); return 0;
-    case WM_COMMAND: if (HIWORD(w) == EN_CHANGE) { wchar_t b[256]; GetWindowTextW(g_edit, b, 256); g_q = b; size_t i = g_q.find_first_not_of(L' '); g_q = i == ws::npos ? L"" : g_q.substr(i); rebuild(); } return 0;
+    case WM_COMMAND: if (HIWORD(w) == EN_CHANGE) { wchar_t b[256]; GetWindowTextW(g_edit, b, 256); g_q = b; size_t i = g_q.find_first_not_of(L' '); g_q = i == ws::npos ? L"" : g_q.substr(i); InvalidateRect(g_edit, 0, 1); rebuild(); } return 0;
     case WM_CTLCOLOREDIT: SetTextColor((HDC)w, g_t.text); SetBkColor((HDC)w, g_t.bg); if (br) DeleteObject(br); br = CreateSolidBrush(g_t.bg); return (LRESULT)br;
     case WM_MOUSEMOVE: {
         POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; if (g_drag >= 0) { int vh = g_listB - S(10), bh = max(S(30), vh * vh / g_total); g_scroll = max(0, min(g_total - vh, g_dragS + (int)((double)(p.y - g_drag) * (g_total - vh) / max(1, vh - bh)))); InvalidateRect(h, 0, 0); return 0; }
@@ -639,7 +641,7 @@ static void showMenu(bool click, POINT cp, bool forceMain) {
     if (GetTickCount() - g_scanTime > 30000) startScan();
     if (g_s.style == 1 && !forceMain) { classicMenu({ x, y }, (edge == 3 ? TPM_BOTTOMALIGN : TPM_TOPALIGN) | (edge == 2 ? TPM_RIGHTALIGN : TPM_LEFTALIGN)); return; }
     W = min(S(570), (int)(wa.right - wa.left) - 2 * g); LW = W * 345 / 570; H = min(S(620), (int)(wa.bottom - wa.top) - 2 * g); g_listB = H - S(100); if (edge == 3) y -= H; if (edge == 2) x -= W; x = max((int)wa.left + g, min(x, (int)wa.right - g - W));
-    g_all = false; g_open.clear(); g_q.clear(); g_lastPt = { -9999, 0 }; g_drag = -1; SetWindowTextW(g_edit, L""); SendMessageW(g_edit, WM_SETFONT, (WPARAM)g_f, 0); SendMessageW(g_edit, EM_SETCUEBANNER, TRUE, (LPARAM)T(L"Wyszukaj programy i ustawienia", L"Search programs and settings"));
+    g_all = false; g_open.clear(); g_q.clear(); g_lastPt = { -9999, 0 }; g_drag = -1; SetWindowTextW(g_edit, L""); SendMessageW(g_edit, WM_SETFONT, (WPARAM)g_f, 0);
     RECT s = rcSearch(); int eh = S(20); SetWindowPos(g_edit, 0, s.left + S(34), (s.top + s.bottom - eh) / 2, s.right - s.left - S(44), eh, SWP_NOZORDER); buildRight(); rebuild();
     BOOL dk = g_t.dark; DwmSetWindowAttribute(g_menu, 20, &dk, 4); int cr = 2; DwmSetWindowAttribute(g_menu, 33, &cr, 4); SetWindowPos(g_menu, HWND_TOPMOST, x, y, W, H, SWP_SHOWWINDOW); toFront(g_menu); SetFocus(g_edit);
 }
@@ -701,11 +703,11 @@ static void loadAd() { // jeden program na otwarcie ustawien, bez animacji
         auto* r = new AdRes{ {}, 0 }; if (!v.empty()) { r->ad = v[turn % v.size()]; std::string p; if (!r->ad.icon.empty() && download(L"/" + u16(r->ad.icon), 200000, p)) if (IStream* s = SHCreateMemStream((const BYTE*)p.data(), (UINT)p.size())) { std::unique_ptr<Gdiplus::Bitmap> b(Gdiplus::Bitmap::FromStream(s)); if (b && b->GetLastStatus() == Gdiplus::Ok && b->GetWidth() <= 1024 && b->GetHeight() <= 1024) r->pic = b->Clone(0, 0, b->GetWidth(), b->GetHeight(), PixelFormat32bppARGB); s->Release(); } }
         CoUninitialize(); if (!PostMessageW(g_main, WM_AD, 0, (LPARAM)r)) { delete r->pic; delete r; } }).detach();
 }
-struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 668; enum { O_PLACE = 100, O_LANG = 200, O_AD = 300 };
+struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 668; enum { O_PLACE = 100, O_LANG = 200, O_AD = 300, O_FEED = 400 };
 static void setLayout() {
     double k = g_k; g_k = g_sk; g_ctl.clear(); int y = S(78); auto& o = opts(); g_ctl.push_back({ { S(368), y + S(3), S(522), y + S(33) }, O_LANG, 0 }); y += S(36);
     for (int i = 0; i < (int)o.size(); i++) { if (o[i].ch.empty()) g_ctl.push_back({ { S(480), y + S(7), S(522), y + S(29) }, i, -1 }); else { int n = (int)o[i].ch.size(), w = S(n == 3 ? 92 : 112), x = S(526) - n * w; for (int j = 0; j < n; j++) g_ctl.push_back({ { x + j * w, y + S(3), x + (j + 1) * w - S(4), y + S(33) }, i, j }); } y += S(36); }
-    y += S(30); for (int i = 0; i < NPLACES; i++) { int cx = S(24) + (i % 4) * S(126), cy = y + (i / 4) * S(33); g_ctl.push_back({ { cx, cy, cx + S(120), cy + S(28) }, O_PLACE, i }); } g_ctl.push_back({ { 0, S(SH_ - 48), S(SW_), S(SH_) }, O_AD, 0 }); g_k = k;
+    y += S(30); for (int i = 0; i < NPLACES; i++) { int cx = S(24) + (i % 4) * S(126), cy = y + (i / 4) * S(33); g_ctl.push_back({ { cx, cy, cx + S(120), cy + S(28) }, O_PLACE, i }); } g_ctl.push_back({ { S(322), y - S(29), S(522), y - S(3) }, O_FEED, 0 }); g_ctl.push_back({ { 0, S(SH_ - 48), S(SW_), S(SH_) }, O_AD, 0 }); g_k = k;
 }
 static int textW(HDC dc, const ws& s, HFONT f) { SelectObject(dc, f); SIZE z; GetTextExtentPoint32W(dc, s.c_str(), (int)s.size(), &z); return z.cx; }
 static void paintSet(HDC dc, RECT rc) {
@@ -713,9 +715,10 @@ static void paintSet(HDC dc, RECT rc) {
     HICON ic = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(1), IMAGE_ICON, S(44), S(44), 0); DrawIconEx(dc, S(22), S(16), ic, S(44), S(44), 0, 0, DI_NORMAL); DestroyIcon(ic);
     text(dc, APPNAME, { S(78), S(14), S(520), S(40) }, g_t.text, b); text(dc, ws(T(L"otworzy wszystko po staremu", L"opens everything the classic way")) + L"  ·  " VER + T(L" (wersja testowa)", L" (test version)") + L"  ·  pakersoft.com", { S(78), S(40), S(526), S(60) }, g_t.dim, s);
     auto& o = opts(); int y = S(78); text(dc, T(L"Język", L"Language"), { S(24), y, S(340), y + S(36) }, g_t.text, f); y += S(36); for (auto& x : o) { int rx = x.ch.empty() ? 470 : 526 - (int)x.ch.size() * (x.ch.size() == 3 ? 92 : 112) - 6; text(dc, T(x.pl, x.en), { S(24), y, S(rx), y + S(36) }, g_t.text, f); y += S(36); }
-    text(dc, T(L"Prawa kolumna", L"Right column"), { S(24), y + S(2), S(400), y + S(28) }, g_t.text, sb);
+    text(dc, T(L"Prawa kolumna", L"Right column"), { S(24), y + S(2), S(320), y + S(28) }, g_t.text, sb);
     for (size_t i = 0; i < g_ctl.size(); i++) {
         auto& c = g_ctl[i]; if (c.o == O_AD) continue;
+        if (c.o == O_FEED) { ws v = T(L"Prześlij uwagi", L"Send feedback"); COLORREF q = g_t.dark ? RGB(255, 176, 96) : RGB(178, 74, 0); text(dc, v, c.r, q, f, DT_RIGHT); if (g_foc == (int)i) { int w = textW(dc, v, f); fill(dc, { c.r.right - w, c.r.bottom - S(4), c.r.right, c.r.bottom - S(4) + max(1, S(1.5)) }, q); } continue; }
         if (g_foc == (int)i) { RECT z = c.r; InflateRect(&z, S(2), S(2)); rr(dc, z, S(7), g_t.text); }
         if (c.o == O_LANG) { rr(dc, c.r, S(6), g_t.bg2); RECT q = c.r; q.left += S(12); q.right -= S(26); text(dc, g_s.lang ? LNAME[g_s.lang - 1] : T(L"System", L"System"), q, g_t.text, f); arrow(dc, c.r.right - S(15), (c.r.top + c.r.bottom) / 2, 2, g_t.dim); continue; }
         if (c.v < 0) { bool on = o[c.o].v ? *o[c.o].v != 0 : autostart(); rr(dc, c.r, S(11), on ? g_t.accent : g_t.dim); int d = S(16), kx = on ? c.r.right - d - S(3) : c.r.left + S(3); rr(dc, { kx, c.r.top + S(3), kx + d, c.r.top + S(3) + d }, S(8), on ? onAccent(g_t.accent) : g_t.bg); continue; }
@@ -738,8 +741,10 @@ static void pickLang(const Ctl& c) {
     POINT p = { c.r.left, c.r.bottom }; ClientToScreen(g_set, &p); int r = TrackPopupMenuEx(m, TPM_RETURNCMD | TPM_NONOTIFY, p.x, p.y, g_set, 0); DestroyMenu(m); if (!r || !g_set) return;
     g_s.lang = r - 1; setLang(); saveCfg(); SetWindowTextW(g_set, APPNAME); tray(NIM_MODIFY); InvalidateRect(g_set, 0, 0);
 }
+static void feedback() { run(ws(L"https://pakersoft.com/feedback/index.html#app=start-menu&version=" VER L"&platform=Windows&lang=") + (g_lang == L_PL ? L"pl" : L"en")); } // tylko nazwa i wersja programu
 static void press(int i) {
     auto c = g_ctl[i]; auto& o = opts(); if (c.o == O_LANG) { pickLang(c); return; }
+    if (c.o == O_FEED) { feedback(); return; }
     if (c.o == O_AD) { run(L"https://pakersoft.com/?app=" + u16(g_ad.ad.id.empty() ? "paker" : g_ad.ad.id)); return; }
     if (c.o == O_PLACE) g_s.right ^= 1 << c.v; else if (!o[c.o].v) setAutostart(!autostart()); else *o[c.o].v = c.v < 0 ? !*o[c.o].v : c.v;
     saveCfg(); setTheme(); BOOL d = g_t.dark; DwmSetWindowAttribute(g_set, 20, &d, 4); InvalidateRect(g_set, 0, 0);
@@ -754,6 +759,7 @@ static LRESULT CALLBACK setProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_PAINT: paintBuf(h, paintSet); return 0; case WM_ERASEBKGND: return 1; case WM_DESTROY: g_set = 0; return 0;
     case WM_LBUTTONUP: { POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; for (size_t i = 0; i < g_ctl.size(); i++) if (PtInRect(&g_ctl[i].r, p)) { g_foc = -1; press((int)i); break; } return 0; }
     case WM_KEYDOWN: { int n = (int)g_ctl.size(); if (w == VK_TAB) { g_foc = (g_foc + (dn(VK_SHIFT) ? n - 1 + (g_foc < 0) : 1)) % n; InvalidateRect(h, 0, 0); } else if ((w == VK_SPACE || w == VK_RETURN) && g_foc >= 0) press(g_foc); else if (w == VK_ESCAPE) DestroyWindow(h); return 0; }
+    case WM_SETTINGCHANGE: { setTheme(); BOOL d = g_t.dark; DwmSetWindowAttribute(h, 20, &d, 4); InvalidateRect(h, 0, 0); return 0; }
     case WM_DPICHANGED: { RECT* r = (RECT*)l; SetWindowPos(h, 0, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE); fitSet(h, LOWORD(w), false); return 0; }
     } return DefWindowProcW(h, m, w, l);
 }
@@ -782,7 +788,7 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_AD: { auto* a = (AdRes*)l; g_adBusy = false; if (!a->ad.id.empty()) { delete g_ad.pic; g_ad = *a; } else delete a->pic; delete a; if (g_set) InvalidateRect(g_set, 0, 0); return 0; }
     case WM_INITMENUPOPUP: { auto i = g_nodeMenu.find((HMENU)w); if (i != g_nodeMenu.end() && !GetMenuItemCount((HMENU)w)) fillNode((HMENU)w, *i->second); return 0; }
     case WM_MENURBUTTONUP: { auto i = g_cmdApp.find(GetMenuItemID((HMENU)l, (int)w)); if (i != g_cmdApp.end()) { POINT p; GetCursorPos(&p); if (appMenu(g_cat->apps[i->second], p, false, TPM_RECURSE)) EndMenu(); } return 0; }
-    case WM_TRAY: if (LOWORD(l) == WM_LBUTTONUP) openSettings(); else if (LOWORD(l) == WM_RBUTTONUP) { setTheme(); HMENU k = CreatePopupMenu(); AppendMenuW(k, 0, 1, T(L"Ustawienia", L"Settings")); AppendMenuW(k, g_paused ? MF_CHECKED : 0, 2, T(L"Wstrzymaj (menu systemowe)", L"Pause (system menu)")); AppendMenuW(k, MF_SEPARATOR, 0, 0); AppendMenuW(k, 0, 3, T(L"Zakończ", L"Exit")); POINT p; GetCursorPos(&p); SetForegroundWindow(h); int c = TrackPopupMenu(k, TPM_RETURNCMD | TPM_BOTTOMALIGN, p.x, p.y, 0, h, 0); DestroyMenu(k); if (c == 1) openSettings(); if (c == 2) g_paused = !g_paused; if (c == 3) DestroyWindow(h); } return 0;
+    case WM_TRAY: if (LOWORD(l) == WM_LBUTTONUP) openSettings(); else if (LOWORD(l) == WM_RBUTTONUP) { setTheme(); HMENU k = CreatePopupMenu(); AppendMenuW(k, 0, 1, T(L"Ustawienia", L"Settings")); AppendMenuW(k, g_paused ? MF_CHECKED : 0, 2, T(L"Wstrzymaj (menu systemowe)", L"Pause (system menu)")); AppendMenuW(k, 0, 4, T(L"Prześlij uwagi", L"Send feedback")); AppendMenuW(k, MF_SEPARATOR, 0, 0); AppendMenuW(k, 0, 3, T(L"Zakończ", L"Exit")); POINT p; GetCursorPos(&p); SetForegroundWindow(h); int c = TrackPopupMenu(k, TPM_RETURNCMD | TPM_BOTTOMALIGN, p.x, p.y, 0, h, 0); DestroyMenu(k); if (c == 1) openSettings(); if (c == 2) g_paused = !g_paused; if (c == 4) feedback(); if (c == 3) DestroyWindow(h); } return 0;
     case WM_DISPLAYCHANGE: case WM_SETTINGCHANGE: SetEvent(g_bev); return 0;
     case WM_DESTROY: tray(NIM_DELETE); PostQuitMessage(0); return 0;
     } return DefWindowProcW(h, m, w, l);
@@ -792,7 +798,7 @@ static int selftest(const ws& out) {
     std::string o; int bad = 0; auto t = [&](const char* n, bool ok) { o += ok ? "OK   " : "BLAD "; o += n; o += "\r\n"; bad += !ok; };
     t("fold: polskie znaki", fold(L"Zażółć Gęślą JAŹŃ") == L"zazolc gesla jazn"); t("score: calosc > poczatek", score(L"paint", L"paint") > score(L"paint 3d", L"paint"));
     t("score: poczatek > srodek", score(L"word", L"wo") > score(L"microsoft word", L"wo")); t("score: slowo > fragment", score(L"microsoft word", L"wo") > score(L"clockwork", L"wo")); t("score: inicjaly", score(L"visual studio code", L"vsc") > 0);
-    t("score: kilka slow", score(L"microsoft visual studio", L"studio micro") > 0); t("score: brak", score(L"paint", L"xyz") == 0); t("score: puste", score(L"paint", L"") == 0); t("rot13", rot13(L"Abgrcnq.yax") == L"Notepad.lnk"); t("urlEnc", urlEnc(L"a b&ł") == L"a%20b%26%C5%82"); t("utf8", u16(u8(L"Książka")) == L"Książka");
+    t("score: kilka slow", score(L"microsoft visual studio", L"studio micro") > 0); t("score: brak", score(L"paint", L"xyz") == 0); t("score: puste", score(L"paint", L"") == 0); t("rot13", rot13(L"Abgrcnq.yax") == L"Notepad.lnk"); t("urlEnc", urlEnc(L"a b&ł") == L"a%20b%26%C5%82"); t("uprawnienie do zamykania systemu", shutPriv()); t("utf8", u16(u8(L"Książka")) == L"Książka");
     CoInitializeEx(0, COINIT_APARTMENTTHREADED); wchar_t me[MAX_PATH]; GetModuleFileNameW(0, me, MAX_PATH); for (int z : { 20, 32 }) { HBITMAP b = loadIcon(me, z); t("ikona programu", b && bmpKind(b) == 2); }
     { bool all = true; for (g_lang = 2; g_lang < NLANG; g_lang++) for (auto& x : TR) if (!*T(L"", x.en)) all = false; t("tlumaczenia", all); g_lang = 2; t("niemiecki", ws(T(L"Wstecz", L"Back")) == L"Zurück"); g_lang = L_EN; }
     { auto v = parseAds("{\"n\":1,\"banners\":[{\"id\":\"start-menu\",\"titles\":{\"en\":\"x\"},\"text\":{\"en\":\"y\"}},{\"id\":\"qr\",\"platforms\":[\"windows\"],\"titles\":{\"en\":\"Q\",\"pl\":\"\\u0141\"},\"text\":{\"en\":\"t\"},\"icon\":\"https://pakersoft.com/img/a.png\"},{\"id\":\"a/../b\",\"titles\":{\"en\":\"z\"},\"text\":{}},{\"id\":\"ios\",\"platforms\":[\"linux\"],\"titles\":{\"en\":\"z\"},\"text\":{\"en\":\"z\"},\"icon\":\"http://zly.pl/a.png\"}]}"); t("pasek: filtr i jezyki", v.size() == 1 && v[0].id == "qr" && v[0].title[0] == L"Ł" && v[0].title[2] == L"Q" && v[0].icon == "img/a.png"); t("pasek: uszkodzone dane", parseAds("{\"banners\":[{\"id\":\"q").empty() && parseAds("").empty() && parseAds("[[[[[[[[[[[[[[[[[[").empty()); }

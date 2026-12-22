@@ -29,6 +29,18 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: dowody, path: win }
+  menedzer: # opublikowane wydanie w opublikowanym Menedżerze; nie blokuje budowania
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/test-')
+    runs-on: windows-latest
+    timeout-minutes: 12
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./test/menedzer.ps1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: menedzer, path: men }
   publish:
     needs: windows
     if: startsWith(github.ref, 'refs/heads/wydaj-v') && github.event_name != 'pull_request'
