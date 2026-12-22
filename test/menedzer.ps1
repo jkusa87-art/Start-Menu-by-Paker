@@ -1,4 +1,4 @@
-# Czy opublikowany Menedżer Paker pokazuje program w „Wersjach testowych” i potrafi go zainstalować.
+# Czy opublikowany Menedżer Paker pokazuje program w „System i narzędzia” i potrafi go zainstalować.
 param([string]$Out = 'men')
 $ErrorActionPreference = 'Stop'; New-Item -ItemType Directory -Force $Out | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -11,8 +11,8 @@ $exe = Get-ChildItem "$env:ProgramFiles", "${env:ProgramFiles(x86)}", "$env:LOCA
 $p = Get-Process | Where-Object { $_.Path -eq $exe.FullName } | Select-Object -First 1; if (-not $p) { $p = Start-Process $exe.FullName -PassThru }; Start-Sleep 25; Shot '1-start'
 $p = Get-Process -Id $p.Id; $w = $A::FromHandle($p.MainWindowHandle); $all = $w.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition)
 $all | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) | $($_.Current.Name) | $($_.Current.BoundingRectangle)" } | Out-File "$Out\elementy.txt"
-$t = $all | Where-Object { $_.Current.Name -match '^(Test versions|Wersje testowe)' } | Select-Object -First 1; if (-not $t) { throw 'BLAD: brak zakladki Wersje testowe' }; Write-Host 'OK   zakladka Wersje testowe'
-Klik $t; Start-Sleep 4; Shot '2-testowe'; $all = $w.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition)
+$t = $all | Where-Object { $_.Current.Name -match '^(System & tools|System i narzędzia)' } | Select-Object -First 1; if (-not $t) { throw 'BLAD: brak zakladki System i narzedzia' }; Write-Host 'OK   zakladka System i narzedzia'
+Klik $t; Start-Sleep 4; Shot '2-narzedzia'; $all = $w.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition)
 $all | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) | $($_.Current.Name) | $($_.Current.BoundingRectangle)" } | Out-File "$Out\elementy2.txt"
 $n = $all | Where-Object { $_.Current.Name -match 'Start Menu by Paker|Menu Start by Paker' -and -not $_.Current.IsOffscreen } | Select-Object -First 1; if (-not $n) { throw 'BLAD: brak Menu Start w zakladce' }; Write-Host "OK   Menu Start na liscie: $($n.Current.Name)"
 $ny = $n.Current.BoundingRectangle; $b = $all | Where-Object { $q = $_.Current.BoundingRectangle; $_.Current.Name -match '^(Install|Zainstaluj)$' -and $q.Y -gt $ny.Y -and $q.Y -lt $ny.Y + 220 -and $q.X -gt $ny.X -and $q.X -lt $ny.X + 420 } | Sort-Object { $_.Current.BoundingRectangle.X } | Select-Object -First 1; if (-not $b) { throw 'BLAD: brak przycisku instalacji' }

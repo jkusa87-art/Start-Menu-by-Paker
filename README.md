@@ -6,7 +6,7 @@ Klasyczne menu Start dla Windows 11. Darmowy program, bez konta; menu działa be
 
 [English](README.en.md) · [Pobierz](https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/latest) · [pakersoft.com](https://pakersoft.com/?app=start-menu)
 
-> **Wersja testowa – zapraszamy do testów!** Napisz, co działa, a co nie: pakersoft@gmail.com (podaj wersję Windows i dołącz zrzut ekranu).
+> Uwagi i pomysły: pakersoft@gmail.com (podaj wersję Windows i dołącz zrzut ekranu).
 
 ## Co potrafi
 

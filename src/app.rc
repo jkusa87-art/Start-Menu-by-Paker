@@ -2,16 +2,16 @@
 1 ICON "app.ico"
 1 24 "app.manifest"
 1 VERSIONINFO
-FILEVERSION 0,5,1,0
-PRODUCTVERSION 0,5,1,0
+FILEVERSION 0,5,2,0
+PRODUCTVERSION 0,5,2,0
 BEGIN
  BLOCK "StringFileInfo" BEGIN BLOCK "040904B0" BEGIN
   VALUE "CompanyName","PakerSoft"
   VALUE "LegalCopyright","Copyright (C) 2026 PakerSoft (pakersoft.com) - GPL v3"
   VALUE "FileDescription","Menu Start by Paker"
-  VALUE "FileVersion","0.5.1"
+  VALUE "FileVersion","0.5.2"
   VALUE "ProductName","Start Menu by Paker"
-  VALUE "ProductVersion","0.5.1"
+  VALUE "ProductVersion","0.5.2"
   VALUE "OriginalFilename","MenuStart.exe"
  END END
  BLOCK "VarFileInfo" BEGIN VALUE "Translation",0x0409,1200 END

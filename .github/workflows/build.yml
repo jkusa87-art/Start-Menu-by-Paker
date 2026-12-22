@@ -60,5 +60,5 @@ jobs:
           [[ "$GITHUB_REF_NAME" == "wydaj-$tag" ]]
           if gh release view "$tag" >/dev/null 2>&1; then echo 'Wydanie już istnieje'; exit 1; fi
           (cd dist && sha256sum -c SHA256SUMS.txt)
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Menu Start by Paker $tag – wersja testowa" --notes-file RELEASE.md dist/MenuStart-Windows.exe dist/SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Menu Start by Paker $tag" --notes-file RELEASE.md dist/MenuStart-Windows.exe dist/SHA256SUMS.txt
           gh release edit "$tag" --draft=false --latest

@@ -6,7 +6,7 @@ A classic Start menu for Windows 11. Free, no account; the menu works offline.
 
 [Polski](README.md) · [Download](https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/latest) · [pakersoft.com](https://pakersoft.com/?app=start-menu)
 
-> **Test version – you’re invited to try it out!** Tell us what works and what doesn’t: pakersoft@gmail.com (include your Windows version and a screenshot).
+> Feedback and ideas: pakersoft@gmail.com (include your Windows version and a screenshot).
 
 - two columns as in Windows 7, or a classic cascading menu
 - opens with the Windows key and the Start button
