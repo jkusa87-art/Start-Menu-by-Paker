@@ -1,4 +1,4 @@
-# Sprawdza program i instalator na prawdziwym Windowsie z nowym paskiem zadań.
+﻿# Sprawdza program i instalator na prawdziwym Windowsie z nowym paskiem zadań.
 param([string]$Setup, [string]$Out = 'win')
 $ErrorActionPreference = 'Stop'; New-Item -ItemType Directory -Force $Out | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -28,13 +28,14 @@ function Shot($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i
 $script:bad = 0
 function Check($n, $ok) { if ($ok) { Write-Host "OK   $n" } else { Write-Host "::error::BLAD: $n"; $script:bad++ } }
 function Menu { $h = [U]::FindWindow('PakerMenuWnd', [NullString]::Value); $h -ne [IntPtr]::Zero -and [U]::IsWindowVisible($h) }
-$dir = "$env:ProgramFiles\Menu Start by Paker"; $exe = "$dir\MenuStart.exe"; $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerMenuStart'; $data = "$env:APPDATA\Paker\MenuStart\settings.txt"; $v = (Get-Content VERSION).Trim()
+$dir = "$env:ProgramFiles\Menu Start by Paker"; $exe = "$dir\MenuStart.exe"; $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerMenuStart'; $data = "$env:APPDATA\Paker\MenuStart\settings.txt"; $v = (Get-Content VERSION).Trim(); $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 Write-Host (Get-CimInstance Win32_OperatingSystem).Caption (Get-CimInstance Win32_OperatingSystem).Version
 
 $p = Start-Process $Setup '/LANG=1045' -PassThru; Start-Sleep 5; Shot '01-instalator'; Stop-Process $p -Force; Start-Sleep 1
 Invoke-WebRequest 'https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/download/v0.1.0/MenuStart-Windows.exe' -OutFile "$env:RUNNER_TEMP\stara.exe"
 Start-Process "$env:RUNNER_TEMP\stara.exe" '/S' -Wait; Check 'wersja 0.1.0 zainstalowana' ((Get-ItemProperty $key).DisplayVersion -eq '0.1.0')
-Start-Process $Setup '/S' -Wait
+Start-Process $Setup '/S' -Wait; Start-Sleep 6
+Check 'po cichej instalacji menu dziala' ($null -ne (Get-Process MenuStart -ErrorAction SilentlyContinue)); Check 'autostart wlaczony domyslnie' ((Get-ItemProperty $runKey).PakerMenuStart -like '*MenuStart.exe*/background'); Start-Process $exe '/exit' -Wait; Start-Sleep 1; Remove-Item $data
 Check 'pliki' (Test-Path $exe); Check 'rejestr' ((Get-ItemProperty $key).DisplayVersion -eq $v); Check 'skrot' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Menu Start by Paker.lnk")
 Set-Content "$env:TEMP\proba.txt" 'x'; Invoke-Item "$env:TEMP\proba.txt"; Start-Sleep 6; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 $p = Start-Process $exe "/selftest `"$PWD\$Out\selftest.txt`"" -PassThru -Wait; Check 'testy wewnetrzne' ($p.ExitCode -eq 0); Get-Content "$Out\selftest.txt"
@@ -43,6 +44,7 @@ $p = Start-Process $exe '/lang=pl /powertest' -PassThru; Start-Sleep 3; Shot '16
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Process $exe '/lang=pl'; Start-Sleep 8; Shot '02-ustawienia'
 Check 'okno ustawien' ([U]::FindWindow('PakerMenuSet', [NullString]::Value) -ne [IntPtr]::Zero)
+$h = [U]::FindWindow('PakerMenuSet', [NullString]::Value); $q = [U]::Rect($h); [U]::SetCursorPos($q[0] + ($q[2] - $q[0] - 550) / 2 + 467, $q[3] - ($q[2] - $q[0] - 550) / 2 - 78) | Out-Null; Start-Sleep -Milliseconds 300; [U]::Click(); Start-Sleep 1; Check 'OK zamyka ustawienia' ([U]::FindWindow('PakerMenuSet', [NullString]::Value) -eq [IntPtr]::Zero); Check 'program dziala dalej' ($null -ne (Get-Process MenuStart -ErrorAction SilentlyContinue))
 Check 'pasek: lista pobrana' (Test-Path "$env:APPDATA\Paker\MenuStart\banners.json")
 [U]::Key(0x5B); Start-Sleep 2; Shot '03-klawisz-win'; Check 'klawisz Win otwiera' (Menu); Check "menu ma fokus ($([U]::Front()))" ([U]::Front() -eq 'PakerMenuWnd')
 [U]::Key(0x5B); Start-Sleep 1; Check 'klawisz Win zamyka' (-not (Menu)); Check "nie ma systemowego Start ($([U]::Front()))" ([U]::Front() -notlike '*CoreWindow*')
@@ -62,8 +64,9 @@ if ($st) {
 [U]::Key(0x5B); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('winver{ENTER}'); Start-Sleep 3; Shot '07-uruchomienie'; Check 'uruchamia program (winver)' ($null -ne (Get-Process winver -ErrorAction SilentlyContinue)); Get-Process winver -ErrorAction SilentlyContinue | Stop-Process
 
 Start-Process $exe '/exit' -Wait; Start-Sleep 1; Check 'zakonczenie' (-not (Get-Process MenuStart -ErrorAction SilentlyContinue)); Check 'ustawienia zapisane' (Test-Path $data)
+Remove-ItemProperty $runKey PakerMenuStart
 $t = (Get-Content $data -Raw) -replace 'style=0', 'style=1' -replace 'theme=0', 'theme=2'; [IO.File]::WriteAllText($data, $t)
-Start-Process $exe '/lang=pl /background'; Start-Sleep 6; [U]::Key(0x5B); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait('{UP}{UP}'); Start-Sleep 1; Shot '08-klasyczne'; Check "klasyczne: nie ma systemowego Start ($([U]::Front()))" ([U]::Front() -eq 'PakerMenuMain'); [U]::Key(0x5B); Start-Sleep 1
+Start-Process $exe '/lang=pl /background'; Start-Sleep 6; [U]::Key(0x5B); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait('{UP}{UP}'); Start-Sleep 1; Shot '08-klasyczne'; Check 'wylaczony autostart nie wraca' (-not (Get-ItemProperty $runKey).PakerMenuStart); Check "klasyczne: nie ma systemowego Start ($([U]::Front()))" ([U]::Front() -eq 'PakerMenuMain'); [U]::Key(0x5B); Start-Sleep 1
 Start-Process $exe '/exit' -Wait; Start-Sleep -Milliseconds 300; [IO.File]::WriteAllText($data, ($t -replace 'style=1', 'style=0')); Start-Process $exe '/lang=pl /background'; Start-Sleep 6; [U]::Key(0x5B); Start-Sleep 2; Shot '09-ciemne'; Check 'szybkie ponowne uruchomienie' (Menu); [U]::Key(0x5B)
 
 Start-Process $exe '/exit' -Wait; Start-Sleep 1; $o = Get-Content $data -Raw; [IO.File]::WriteAllText($data, ($o -replace 'theme=2', 'theme=1')); Start-Process $exe '/lang=pl /settings'; Start-Sleep 6; Shot '13-jasne-ustawienia'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; [U]::Key(0x5B); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait('{TAB}{DOWN}'); Start-Sleep 1; Shot '14-jasne-menu'; [U]::Key(0x5B); Start-Sleep 1; [U]::Key(0x5B); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('dru'); Start-Sleep 2; Shot '15-jasne-szukanie'; [U]::Key(0x5B); Start-Sleep 1
@@ -92,7 +95,9 @@ Start-Process $exe '/exit' -Wait; Start-Sleep 1; [IO.File]::WriteAllText($data, 
 foreach ($l in 'de', 'fr', 'uk', 'zh', 'tr') { Start-Process $exe '/exit' -Wait; Start-Sleep 1; Start-Process $exe "/lang=$l /settings"; Start-Sleep 5; Shot "11-$l-ustawienia"; [U]::Key(0x5B); Start-Sleep 2; Shot "12-$l-menu"; [U]::Key(0x5B); Start-Sleep 1 }
 Check 'jezyk zapamietany' ((Get-Content $data -Raw) -match 'lang=13')
 Start-Process $Setup '/S' -Wait; Start-Sleep 5; Check 'aktualizacja zachowuje dane' ((Test-Path $exe) -and (Test-Path $data)); Check 'po aktualizacji menu znow dziala' ($null -ne (Get-Process MenuStart -ErrorAction SilentlyContinue))
+$ws = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('DesktopDirectory'); $pub = [Environment]::GetFolderPath('CommonDesktopDirectory')
+foreach ($p in "$desk\Menu Zażółć.lnk", "$pub\Menu test.lnk") { $k = $ws.CreateShortcut($p); $k.TargetPath = $exe; $k.Save() }; $k = $ws.CreateShortcut("$desk\Obcy.lnk"); $k.TargetPath = "$env:windir\System32\notepad.exe"; $k.Save()
 Start-Process "$dir\Odinstaluj.exe" '/S' -Wait; for ($i = 0; $i -lt 30 -and (Test-Path $dir); $i++) { Start-Sleep 1 }
-Check 'folder usuniety' (-not (Test-Path $dir)); Check 'rejestr usuniety' (-not (Test-Path $key)); Check 'dane zostaja przy cichym usuwaniu' (Test-Path $data)
+Check 'skroty z pulpitu usuniete' (-not (Test-Path "$desk\Menu Zażółć.lnk") -and -not (Test-Path "$pub\Menu test.lnk")); Check 'obcy skrot zostaje' (Test-Path "$desk\Obcy.lnk"); Check 'folder usuniety' (-not (Test-Path $dir)); Check 'rejestr usuniety' (-not (Test-Path $key)); Check 'dane zostaja przy cichym usuwaniu' (Test-Path $data)
 Start-Sleep 1; [U]::Key(0x5B); Start-Sleep 3; Shot '10-systemowe-po-usunieciu'
 if ($script:bad) { throw "Bledy: $($script:bad)" }

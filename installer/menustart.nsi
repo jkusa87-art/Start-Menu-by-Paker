@@ -33,6 +33,7 @@ VIAddVersionKey "CompanyName" "PakerSoft"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
 !include "nsDialogs.nsh"
+!include "skroty.nsh"
 
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -250,7 +251,7 @@ Section "Program" SecMain
   SetShellVarContext all
   ; zamknij działającą wersję (aktualizacja)
   nsExec::Exec 'taskkill /im "${EXE}" /f'
-  Pop $R9 ; 0 = program działał
+  Pop $R9
   Sleep 400
   ; folder instalacji zawsze kończy się na „Menu Start by Paker” – odinstalowanie nie usunie cudzych plików
   ${GetFileName} "$INSTDIR" $0
@@ -282,9 +283,8 @@ SectionEnd
 
 ; po cichej aktualizacji z programu (/S /RUN) – uruchom nową wersję
 Function .onInstSuccess
-  ; po cichej aktualizacji menu, które działało, uruchamia się znowu
+  ; po cichej instalacji (np. z Menedżera) i po aktualizacji menu uruchamia się samo
   ${If} ${Silent}
-  ${AndIf} $R9 == 0
     Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
     Return
   ${EndIf}
@@ -317,6 +317,7 @@ Section "Uninstall"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}"
   DeleteRegKey HKLM "Software\Paker\MenuStart"
   Delete "$SMPROGRAMS\Menu Start by Paker.lnk"
+  !insertmacro PakerUsunSkroty "$INSTDIR\${EXE}" all
   ${un.GetFileName} "$INSTDIR" $0
   ${If} $0 == "Menu Start by Paker"
     RMDir /r "$INSTDIR"
