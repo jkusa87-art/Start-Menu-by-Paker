@@ -538,7 +538,7 @@ static void activate(bool admin) {
 }
 static void move(int d) {
     if (g_area == A_RIGHT || g_area == A_PWR || g_area == A_PWRMENU) { int n = (int)g_right.size(), i = g_area == A_RIGHT ? g_idx : n; i = (i + d + n + 1) % (n + 1); if (i == n) g_area = A_PWR; else { g_area = A_RIGHT; g_idx = i; } }
-    else { int n = (int)g_rows.size(), i = g_area == A_LIST ? g_idx : g_area == A_ALL ? n : (d > 0 ? -1 : n); for (int k = 0; k <= n + 1; k++) { i += d; if (i < 0) i = n; if (i > n) i = 0; if (i == n) { g_area = A_ALL; break; } if (selectable(g_rows[i])) { g_area = A_LIST; g_idx = i; break; } } ensure(); }
+    else { int n = (int)g_rows.size(), i = g_area == A_LIST ? g_idx : g_area == A_ALL ? n : (d > 0 ? -1 : n + 1); for (int k = 0; k <= n + 1; k++) { i += d; if (i < 0) i = n; if (i > n) i = 0; if (i == n) { g_area = A_ALL; break; } if (selectable(g_rows[i])) { g_area = A_LIST; g_idx = i; break; } } ensure(); }
     InvalidateRect(g_menu, 0, 0);
 }
 static LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR) {
@@ -708,7 +708,9 @@ static int selftest(const ws& out) {
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     g_inst = hi; int ac; LPWSTR* av = CommandLineToArgvW(GetCommandLineW(), &ac); bool bg = false, set = false, ex = false; g_lang = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH ? L_PL : L_EN;
     for (int i = 1; i < ac; i++) { ws a = lower(av[i]); if (a == L"/background") bg = true; if (a == L"/settings") set = true; if (a == L"/exit") ex = true; if (a == L"/pl") g_lang = L_PL; if (a == L"/en") g_lang = L_EN; if (a == L"/selftest" && i + 1 < ac) return selftest(av[i + 1]); }
-    CreateMutexW(0, TRUE, L"Local\\PakerMenuStart"); if (GetLastError() == ERROR_ALREADY_EXISTS) { HWND o = FindWindowW(L"PakerMenuMain", 0); if (o) { AllowSetForegroundWindow(ASFW_ANY); PostMessageW(o, WM_REMOTE, set ? 1 : ex ? 2 : 0, 0); } return 0; }
+    HANDLE mx = CreateMutexW(0, TRUE, L"Local\\PakerMenuStart"); if (GetLastError() == ERROR_ALREADY_EXISTS) { HWND o = FindWindowW(L"PakerMenuMain", 0); if (o) { AllowSetForegroundWindow(ASFW_ANY); PostMessageW(o, WM_REMOTE, set ? 1 : ex ? 2 : 0, 0); return 0; }
+        if (ex) return 0;
+        DWORD wr = WaitForSingleObject(mx, 8000); if (wr != WAIT_OBJECT_0 && wr != WAIT_ABANDONED) return 0; } // poprzednia kopia wlasnie sie zamyka
     if (ex) return 0;
     CoInitializeEx(0, COINIT_APARTMENTTHREADED); Gdiplus::GdiplusStartupInput gi; ULONG_PTR gt; Gdiplus::GdiplusStartup(&gt, &gi, 0); INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_STANDARD_CLASSES }; InitCommonControlsEx(&ic); loadCfg(); bool first = g_s.first; setScale(GetDpiForSystem()); setTheme();
     WNDCLASSEXW c = { sizeof c }; c.hInstance = hi; c.hCursor = LoadCursor(0, IDC_ARROW); c.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); c.lpfnWndProc = mainProc; c.lpszClassName = L"PakerMenuMain"; RegisterClassExW(&c); c.lpfnWndProc = setProc; c.lpszClassName = L"PakerMenuSet"; RegisterClassExW(&c); c.lpfnWndProc = menuProc; c.lpszClassName = L"PakerMenuWnd"; c.style = CS_DROPSHADOW; RegisterClassExW(&c);
@@ -716,5 +718,6 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     g_main = CreateWindowExW(WS_EX_TOOLWINDOW, L"PakerMenuMain", APPNAME, WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); g_menu = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"PakerMenuWnd", APPNAME, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 10, 10, 0, 0, hi, 0);
     g_edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, g_menu, (HMENU)1, hi, 0); SendMessageW(g_edit, EM_SETLIMITTEXT, 200, 0); SetWindowSubclass(g_edit, editProc, 1, 0);
     tray(NIM_ADD); std::thread(iconWorker).detach(); std::thread(barWorker).detach(); std::thread(hookThread).detach(); startScan(); if (set || (first && !bg)) openSettings();
-    MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); } saveCfg(); ExitProcess(0);
+    MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); } saveCfg(); if (g_hk) UnhookWindowsHookEx(g_hk); if (g_hm) UnhookWindowsHookEx(g_hm);
+    TerminateProcess(GetCurrentProcess(), 0); return 0; // watki pomocnicze nie maja nic do zapisania; bez czekania na biblioteki COM
 }
