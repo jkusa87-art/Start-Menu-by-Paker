@@ -1,0 +1,52 @@
+name: Budowanie i testy
+on:
+  push:
+    branches: ['main', 'test-*', 'wydaj-v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix nsis
+      - run: ./build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist, if-no-files-found: error }
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: dist }
+      - name: Instalacja, działanie, aktualizacja, odinstalowanie
+        shell: pwsh
+        run: ./test/windows.ps1 -Setup "$PWD\dist\MenuStart-Windows.exe"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: dowody, path: win }
+  publish:
+    needs: windows
+    if: startsWith(github.ref, 'refs/heads/wydaj-v') && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: dist }
+      - name: Wydanie
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(cat VERSION)"
+          [[ "$GITHUB_REF_NAME" == "wydaj-$tag" ]]
+          if gh release view "$tag" >/dev/null 2>&1; then echo 'Wydanie już istnieje'; exit 1; fi
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Menu Start by Paker $tag – wersja testowa" --notes-file RELEASE.md dist/MenuStart-Windows.exe dist/SHA256SUMS.txt
+          gh release edit "$tag" --draft=false --latest
