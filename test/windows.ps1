@@ -27,13 +27,16 @@ $dir = "$env:ProgramFiles\Menu Start by Paker"; $exe = "$dir\MenuStart.exe"; $ke
 Write-Host (Get-CimInstance Win32_OperatingSystem).Caption (Get-CimInstance Win32_OperatingSystem).Version
 
 $p = Start-Process $Setup '/LANG=1045' -PassThru; Start-Sleep 5; Shot '01-instalator'; Stop-Process $p -Force; Start-Sleep 1
+Invoke-WebRequest 'https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/download/v0.1.0/MenuStart-Windows.exe' -OutFile "$env:RUNNER_TEMP\stara.exe"
+Start-Process "$env:RUNNER_TEMP\stara.exe" '/S' -Wait; Check 'wersja 0.1.0 zainstalowana' ((Get-ItemProperty $key).DisplayVersion -eq '0.1.0')
 Start-Process $Setup '/S' -Wait
 Check 'pliki' (Test-Path $exe); Check 'rejestr' ((Get-ItemProperty $key).DisplayVersion -eq $v); Check 'skrot' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Menu Start by Paker.lnk")
 $p = Start-Process $exe "/selftest `"$PWD\$Out\selftest.txt`"" -PassThru -Wait; Check 'testy wewnetrzne' ($p.ExitCode -eq 0); Get-Content "$Out\selftest.txt"
 
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
-[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Process $exe '/pl'; Start-Sleep 8; Shot '02-ustawienia'
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Process $exe '/lang=pl'; Start-Sleep 8; Shot '02-ustawienia'
 Check 'okno ustawien' ([U]::FindWindow('PakerMenuSet', [NullString]::Value) -ne [IntPtr]::Zero)
+Check 'pasek: lista pobrana' (Test-Path "$env:APPDATA\Paker\MenuStart\banners.json")
 [U]::Key(0x5B); Start-Sleep 2; Shot '03-klawisz-win'; Check 'klawisz Win otwiera' (Menu); Check "menu ma fokus ($([U]::Front()))" ([U]::Front() -eq 'PakerMenuWnd')
 [U]::Key(0x5B); Start-Sleep 1; Check 'klawisz Win zamyka' (-not (Menu)); Check "nie ma systemowego Start ($([U]::Front()))" ([U]::Front() -notlike '*CoreWindow*')
 
@@ -53,9 +56,11 @@ if ($st) {
 
 Start-Process $exe '/exit' -Wait; Start-Sleep 1; Check 'zakonczenie' (-not (Get-Process MenuStart -ErrorAction SilentlyContinue)); Check 'ustawienia zapisane' (Test-Path $data)
 $t = (Get-Content $data -Raw) -replace 'style=0', 'style=1' -replace 'theme=0', 'theme=2'; [IO.File]::WriteAllText($data, $t)
-Start-Process $exe '/pl /background'; Start-Sleep 6; [U]::Key(0x5B); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait('{UP}{UP}'); Start-Sleep 1; Shot '08-klasyczne'; Check "klasyczne: nie ma systemowego Start ($([U]::Front()))" ([U]::Front() -eq 'PakerMenuMain'); [U]::Key(0x5B); Start-Sleep 1
-Start-Process $exe '/exit' -Wait; Start-Sleep -Milliseconds 300; [IO.File]::WriteAllText($data, ($t -replace 'style=1', 'style=0')); Start-Process $exe '/pl /background'; Start-Sleep 6; [U]::Key(0x5B); Start-Sleep 2; Shot '09-ciemne'; Check 'szybkie ponowne uruchomienie' (Menu); [U]::Key(0x5B)
+Start-Process $exe '/lang=pl /background'; Start-Sleep 6; [U]::Key(0x5B); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait('{UP}{UP}'); Start-Sleep 1; Shot '08-klasyczne'; Check "klasyczne: nie ma systemowego Start ($([U]::Front()))" ([U]::Front() -eq 'PakerMenuMain'); [U]::Key(0x5B); Start-Sleep 1
+Start-Process $exe '/exit' -Wait; Start-Sleep -Milliseconds 300; [IO.File]::WriteAllText($data, ($t -replace 'style=1', 'style=0')); Start-Process $exe '/lang=pl /background'; Start-Sleep 6; [U]::Key(0x5B); Start-Sleep 2; Shot '09-ciemne'; Check 'szybkie ponowne uruchomienie' (Menu); [U]::Key(0x5B)
 
+foreach ($l in 'de', 'fr', 'uk', 'zh', 'tr') { Start-Process $exe '/exit' -Wait; Start-Sleep 1; Start-Process $exe "/lang=$l /settings"; Start-Sleep 5; Shot "11-$l-ustawienia"; [U]::Key(0x5B); Start-Sleep 2; Shot "12-$l-menu"; [U]::Key(0x5B); Start-Sleep 1 }
+Check 'jezyk zapamietany' ((Get-Content $data -Raw) -match 'lang=13')
 Start-Process $Setup '/S' -Wait; Start-Sleep 5; Check 'aktualizacja zachowuje dane' ((Test-Path $exe) -and (Test-Path $data)); Check 'po aktualizacji menu znow dziala' ($null -ne (Get-Process MenuStart -ErrorAction SilentlyContinue))
 Start-Process "$dir\Odinstaluj.exe" '/S' -Wait; for ($i = 0; $i -lt 30 -and (Test-Path $dir); $i++) { Start-Sleep 1 }
 Check 'folder usuniety' (-not (Test-Path $dir)); Check 'rejestr usuniety' (-not (Test-Path $key)); Check 'dane zostaja przy cichym usuwaniu' (Test-Path $data)

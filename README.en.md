@@ -1,6 +1,6 @@
 # Start Menu by Paker
 
-A classic Start menu for Windows 11. Free, with no account and no internet needed.
+A classic Start menu for Windows 11. Free, no account; the menu works offline.
 
 [Polski](README.md) · [Download](https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/latest) · [pakersoft.com](https://pakersoft.com/?app=start-menu)
 
@@ -10,10 +10,10 @@ A classic Start menu for Windows 11. Free, with no account and no internet neede
 - opens with the Windows key and the Start button
 - offline search for programs and settings
 - pinned and frequently used programs
-- light and dark theme, configurable right column, full keyboard control
+- 14 languages, light and dark theme, configurable right column, full keyboard control
 
 Shift + the Windows key or Shift + clicking Start opens the regular system menu. The program runs separately and does not modify system files or `explorer.exe`; the system menu returns as soon as you exit.
 
-Known limits: when a window running as administrator is active, the Windows key may open the system menu. The interface is in Polish and English for now; the installer has 14 languages. The installer is not digitally signed, so Windows may warn about an unknown publisher. Not affiliated with Microsoft, Classic Shell or Open-Shell.
+Known limits: when a window running as administrator is active, the Windows key may open the system menu. The installer is not digitally signed, so Windows may warn about an unknown publisher. Not affiliated with Microsoft, Classic Shell or Open-Shell.
 
 License: [GPL v3](LICENSE.txt) · [Privacy](PRIVACY.md) · [Components](NOTICE.md)

@@ -2,10 +2,11 @@
 
 **Wersja testowa – zapraszamy do testów!** Napisz, co działa, a co nie: pakersoft@gmail.com (podaj wersję Windows i dołącz zrzut ekranu).
 
-- dwie kolumny jak w Windows 7 albo klasyczne, rozwijane menu
-- klawisz Windows, przycisk Start, wyszukiwarka bez internetu, przypinanie programów
-- jasny i ciemny motyw; interfejs po polsku i angielsku, instalator w 14 językach
+Nowości w 0.2.0:
+- 14 języków: język systemu albo wybrany w ustawieniach
+- okno ustawień mieści się na ekranie także przy dużym skalowaniu
+- pasek z innymi programami Paker na dole okna ustawień (samo menu nadal działa bez internetu)
 
-Windows 11 64-bit: `MenuStart-Windows.exe` (bez podpisu cyfrowego, więc Windows może ostrzec). Uruchamianie razem z systemem włączysz w ustawieniach. Shift + klawisz Windows otwiera zwykłe menu.
+Windows 11 64-bit: `MenuStart-Windows.exe` (bez podpisu cyfrowego, więc Windows może ostrzec). Shift + klawisz Windows otwiera zwykłe menu.
 
-**EN:** Test version – you’re invited to try it out! A classic Start menu for Windows 11: two columns or a cascading menu, Windows key and Start button, offline search, pinned programs, light and dark theme. Tell us what works and what doesn’t: pakersoft@gmail.com.
+**EN:** Test version – you’re invited to try it out! New in 0.2.0: 14 languages with a picker in settings, a settings window that fits the screen at high scaling, and a bar with other Paker programs in the settings window (the menu itself still works offline). Tell us what works and what doesn’t: pakersoft@gmail.com.
