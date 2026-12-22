@@ -19,20 +19,20 @@
   "zh": "开始菜单 by Paker"
  },
  "tagline": {
-  "pl": "otworzy wszystko po staremu (wersja próbna)",
-  "en": "opens everything the classic way (trial)",
+  "pl": "otworzy wszystko po staremu (wersja testowa)",
+  "en": "opens everything the classic way (test version)",
   "de": "öffnet alles auf klassische Art (Testversion)",
-  "fr": "ouvre tout à l’ancienne (essai)",
-  "es": "abre todo a la manera clásica (prueba)",
-  "it": "apre tutto alla vecchia maniera (prova)",
-  "pt": "abre tudo do jeito clássico (teste)",
-  "nl": "opent alles op de klassieke manier (proefversie)",
-  "cs": "otevře vše postaru (zkušební verze)",
-  "sk": "otvorí všetko postarom (skúšobná verzia)",
-  "uk": "відкриє все по-старому (пробна версія)",
-  "ru": "откроет всё по-старому (пробная версия)",
-  "tr": "her şeyi klasik şekilde açar (deneme)",
-  "zh": "用经典方式打开一切（试用版）"
+  "fr": "ouvre tout à l’ancienne (version de test)",
+  "es": "abre todo a la manera clásica (versión de prueba)",
+  "it": "apre tutto alla vecchia maniera (versione di prova)",
+  "pt": "abre tudo do jeito clássico (versão de teste)",
+  "nl": "opent alles op de klassieke manier (testversie)",
+  "cs": "otevře vše postaru (testovací verze)",
+  "sk": "otvorí všetko postarom (testovacia verzia)",
+  "uk": "відкриє все по-старому (тестова версія)",
+  "ru": "откроет всё по-старому (тестовая версия)",
+  "tr": "her şeyi klasik şekilde açar (test sürümü)",
+  "zh": "用经典方式打开一切（测试版）"
  },
  "description": {
   "pl": "Wersja testowa – zapraszamy do testów! Klasyczne menu Start dla Windows 11: dwie kolumny jak w Windows 7 albo rozwijane menu, wyszukiwarka bez internetu, przypinanie programów i ciemny motyw. 14 języków.",
