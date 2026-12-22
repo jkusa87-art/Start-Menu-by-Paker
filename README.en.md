@@ -1,5 +1,7 @@
 # Start Menu by Paker
 
+![Menu Start by Paker](art/baner.png)
+
 A classic Start menu for Windows 11. Free, no account; the menu works offline.
 
 [Polski](README.md) · [Download](https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/latest) · [pakersoft.com](https://pakersoft.com/?app=start-menu)

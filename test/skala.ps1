@@ -40,7 +40,7 @@ foreach ($s in 1, 3) { # stopnie powyzej skali domyslnej
   Check "skala ustawiona ($([int]($dpi / 0.96))%)" ($dpi -gt 96); Check 'ustawienia mieszcza sie' ($r.L -ge $w.L -and $r.T -ge $w.T -and $r.Rr -le $w.Rr -and $r.B -le $w.B); Shot "20-skala-$dpi-ustawienia"
   [D]::Win(); Start-Sleep 2; $h = Win 'PakerMenuWnd'; [D]::GetWindowRect($h, [ref]$r) | Out-Null; $w = [D]::Work($h)
   Write-Host "menu: $($r.L),$($r.T)-$($r.Rr),$($r.B)"
-  Check 'menu otwarte i miesci sie' ([D]::IsWindowVisible($h) -and $r.L -ge $w.L -and $r.T -ge $w.T -and $r.Rr -le $w.Rr -and $r.B -le $w.B); Check 'menu ma wlasciwa szerokosc' ([math]::Abs(($r.Rr - $r.L) - 570 * $dpi / 96) -le 3); Shot "21-skala-$dpi-menu"; [D]::Win(); Start-Sleep 1
+  Check 'menu otwarte i miesci sie' ([D]::IsWindowVisible($h) -and $r.L -ge $w.L -and $r.T -ge $w.T -and $r.Rr -le $w.Rr -and $r.B -le $w.B); Check 'menu ma wlasciwa szerokosc' ([math]::Abs(($r.Rr - $r.L) - 590 * $dpi / 96) -le 3); Shot "21-skala-$dpi-menu"; [D]::Win(); Start-Sleep 1
 }
 Start-Process $Exe '/exit' -Wait; Start-Sleep 1; [D]::Scale(0) | Out-Null; [D]::Res(1024, 768) | Out-Null; Start-Sleep 3
 if ($script:bad) { throw "Bledy skalowania: $($script:bad)" }

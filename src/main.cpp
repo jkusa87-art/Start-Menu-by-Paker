@@ -20,6 +20,7 @@
 #include <powrprof.h>
 #include <uiautomationclient.h>
 #include <winhttp.h>
+#include <sddl.h>
 #include <algorithm>
 using std::min; using std::max;
 #include <gdiplus.h>
@@ -37,7 +38,7 @@ using std::min; using std::max;
 #include <unordered_map>
 #include <cstdio>
 typedef std::wstring ws;
-#define VER L"0.3.0"
+#define VER L"0.4.0"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -238,11 +239,28 @@ static int bmpKind(HBITMAP b) { // 0 pusta, 1 bez kanalu alfa, 2 prawidlowa, -1 
     BITMAP m; if (!GetObjectW(b, sizeof m, &m)) return 0; if (m.bmBitsPixel != 32) return -1; int w = m.bmWidth, h = abs(m.bmHeight); std::vector<DWORD> v(w * h); BITMAPINFO bi = {}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB };
     HDC dc = GetDC(0); GetDIBits(dc, b, 0, h, v.data(), &bi, DIB_RGB_COLORS); ReleaseDC(0, dc); int k = 0; for (DWORD x : v) { if (x >> 24) return 2; if (x) k = 1; } return k;
 }
+static HBITMAP premul(HBITMAP b) { // Windows oddaje czesc ikon z prosta alfa; bez przeliczenia krawedzie sa poszarpane
+    BITMAP m; if (!b || !GetObjectW(b, sizeof m, &m) || m.bmBitsPixel != 32) return b; int w = m.bmWidth, h = abs(m.bmHeight); std::vector<DWORD> v(w * h); BITMAPINFO bi = {}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB };
+    HDC dc = GetDC(0); GetDIBits(dc, b, 0, h, v.data(), &bi, DIB_RGB_COLORS); bool straight = false; for (DWORD x : v) { DWORD al = x >> 24; if ((x & 255) > al || (x >> 8 & 255) > al || (x >> 16 & 255) > al) { straight = true; break; } }
+    if (straight) { for (DWORD& x : v) { DWORD al = x >> 24; x = al << 24 | ((x >> 16 & 255) * al / 255) << 16 | ((x >> 8 & 255) * al / 255) << 8 | (x & 255) * al / 255; } void* bits = 0; HBITMAP n = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); if (n) { memcpy(bits, v.data(), v.size() * 4); DeleteObject(b); b = n; } }
+    ReleaseDC(0, dc); return b;
+}
+static HBITMAP extractIcon(const ws& file, int idx, int s) { // najlepszy rozmiar prosto z pliku
+    wchar_t f[MAX_PATH]; if (!ExpandEnvironmentStringsW(file.c_str(), f, MAX_PATH)) return 0; HICON ic = 0; UINT id; UINT n = PrivateExtractIconsW(f, idx, s, s, &ic, &id, 1, 0); if (n == 0 || n == 0xFFFFFFFF || !ic) return 0;
+    ICONINFO ii = {}; HBITMAP b = 0; if (GetIconInfo(ic, &ii)) { if (ii.hbmColor && bmpKind(ii.hbmColor) == 2) { b = (HBITMAP)CopyImage(ii.hbmColor, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION); b = premul(b); } if (ii.hbmColor) DeleteObject(ii.hbmColor); if (ii.hbmMask) DeleteObject(ii.hbmMask); }
+    if (!b) b = iconToBmp(ic, s); DestroyIcon(ic); return b;
+}
+static HBITMAP linkIcon(const ws& path, int s) {
+    HBITMAP b = 0; IShellLinkW* l = 0; if (FAILED(CoCreateInstance(CLSID_ShellLink, 0, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&l)))) return 0;
+    IPersistFile* f = 0; if (SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&f)))) { if (SUCCEEDED(f->Load(path.c_str(), STGM_READ))) { wchar_t ip[MAX_PATH] = {}, tg[MAX_PATH] = {}; int ix = 0; l->GetIconLocation(ip, MAX_PATH, &ix); if (ip[0]) b = extractIcon(ip, ix, s); if (!b && l->GetPath(tg, MAX_PATH, 0, 0) == S_OK && lower(PathFindExtensionW(tg)) == L".exe") b = extractIcon(tg, 0, s); } f->Release(); } l->Release(); return b;
+}
 static HBITMAP loadIcon(const ws& path, int s) {
+    if (path.compare(0, 4, L"res:") == 0) { size_t q = path.find(L'|'); return extractIcon(L"%SystemRoot%\\System32\\" + path.substr(4, q - 4), _wtoi(path.c_str() + q + 1), s); }
+    if (lower(PathFindExtensionW(path.c_str())) == L".lnk") if (HBITMAP l = linkIcon(path, s)) return l;
     IShellItemImageFactory* f = 0; HBITMAP b = 0;
     if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), 0, IID_PPV_ARGS(&f)))) { if (FAILED(f->GetImage(SIZE{ s, s }, SIIGBF_ICONONLY, &b))) b = 0; f->Release(); }
-    if (b && bmpKind(b) == 2) return b; // stare ikony bez przezroczystosci rysujemy inna droga
-    if (b) DeleteObject(b);
+    if (b && bmpKind(b) == 2) return premul(b);
+    if (b) DeleteObject(b); // stare ikony bez przezroczystosci rysujemy inna droga
     b = 0; SHFILEINFOW fi = {}; if (SHGetFileInfoW(path.c_str(), 0, &fi, sizeof fi, SHGFI_ICON | (s > 20 ? SHGFI_LARGEICON : SHGFI_SMALLICON)) && fi.hIcon) { b = iconToBmp(fi.hIcon, s); DestroyIcon(fi.hIcon); }
     return b;
 }
@@ -297,13 +315,14 @@ static void power(int a) {
 }
 
 // ---------- prawa kolumna i ustawienia systemu ----------
-struct Place { const wchar_t *pl, *en, *cmd; int grp; };
+struct Place { const wchar_t *pl, *en, *cmd; int grp; const wchar_t* icon; };
+#define SETICON L"shell:AppsFolder\\windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"
 static const Place PLACES[] = {
-    { L"Dokumenty", L"Documents", L"shell:Personal", 0 }, { L"Pobrane", L"Downloads", L"shell:Downloads", 0 }, { L"Obrazy", L"Pictures", L"shell:My Pictures", 0 },
-    { L"Muzyka", L"Music", L"shell:My Music", 0 }, { L"Wideo", L"Videos", L"shell:My Video", 0 },
-    { L"Ten komputer", L"This PC", L"shell:MyComputerFolder", 1 }, { L"Sieć", L"Network", L"shell:NetworkPlacesFolder", 1 },
-    { L"Ustawienia", L"Settings", L"ms-settings:", 2 }, { L"Panel sterowania", L"Control Panel", L"shell:ControlPanelFolder", 2 }, { L"Drukarki", L"Printers", L"ms-settings:printers", 2 },
-    { L"Menedżer zadań", L"Task Manager", L"taskmgr.exe", 3 }, { L"Uruchom...", L"Run...", L"shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}", 3 } };
+    { L"Dokumenty", L"Documents", L"shell:Personal", 0, 0 }, { L"Pobrane", L"Downloads", L"shell:Downloads", 0, 0 }, { L"Obrazy", L"Pictures", L"shell:My Pictures", 0, 0 },
+    { L"Muzyka", L"Music", L"shell:My Music", 0, 0 }, { L"Wideo", L"Videos", L"shell:My Video", 0, 0 },
+    { L"Ten komputer", L"This PC", L"shell:MyComputerFolder", 1, 0 }, { L"Sieć", L"Network", L"shell:NetworkPlacesFolder", 1, 0 },
+    { L"Ustawienia", L"Settings", L"ms-settings:", 2, SETICON }, { L"Panel sterowania", L"Control Panel", L"shell:ControlPanelFolder", 2, 0 }, { L"Drukarki", L"Printers", L"ms-settings:printers", 2, L"res:shell32.dll|16" },
+    { L"Menedżer zadań", L"Task Manager", L"taskmgr.exe", 3, L"res:taskmgr.exe|0" }, { L"Uruchom...", L"Run...", L"shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}", 3, L"res:shell32.dll|24" } };
 static const int NPLACES = sizeof PLACES / sizeof *PLACES;
 static const wchar_t* SYS[][4] = { // pl, en, polecenie, dodatkowe slowa
     { L"Ekran", L"Display", L"ms-settings:display", L"rozdzielczosc jasnosc monitor resolution brightness" }, { L"Dźwięk", L"Sound", L"ms-settings:sound", L"glosnosc mikrofon volume microphone" },
@@ -328,14 +347,16 @@ static HFONT g_f, g_fb, g_fs;
 static DWORD regDw(const wchar_t* k, const wchar_t* v, DWORD d) { DWORD r = d, n = 4; RegGetValueW(HKEY_CURRENT_USER, k, v, RRF_RT_REG_DWORD, 0, &r, &n); return r; }
 static void setTheme() {
     bool d = g_s.theme == 2 || (g_s.theme == 0 && !regDw(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", 1));
-    COLORREF ac = regDw(L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", 0xFFD47800) & 0xFFFFFF; // ABGR = COLORREF
-    if (d) g_t = { RGB(32,32,34), RGB(43,43,46), RGB(245,245,245), RGB(168,168,174), RGB(62,62,67), RGB(66,66,70), ac, true };
-    else g_t = { RGB(255,255,255), RGB(238,242,248), RGB(27,27,31), RGB(96,96,104), RGB(218,229,243), RGB(218,222,228), ac, false };
+    COLORREF ac = d ? RGB(64, 138, 240) : RGB(29, 111, 216); // paleta: #1D6FD8, pomarancz #F26522, granat #141A24
+    if (d) g_t = { RGB(30,37,50), RGB(43,52,68), RGB(255,255,255), RGB(160,170,186), RGB(48,59,78), RGB(54,64,82), ac, true };
+    else g_t = { RGB(255,255,255), RGB(236,240,246), RGB(30,36,43), RGB(94,106,124), RGB(233,241,251), RGB(221,227,236), ac, false };
     // natywne menu (styl klasyczny, menu kontekstowe) w tym samym motywie
     static HMODULE ux = LoadLibraryExW(L"uxtheme.dll", 0, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (ux) { auto f = (int(WINAPI*)(int))(void*)GetProcAddress(ux, MAKEINTRESOURCEA(135)); auto g = (void(WINAPI*)())(void*)GetProcAddress(ux, MAKEINTRESOURCEA(136)); if (f) f(d ? 2 : 3); if (g) g(); }
 }
-static HFONT mkFont(double px, int w) { return CreateFontW(-S(px), 0, 0, 0, w, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, g_lang == 13 ? L"Microsoft YaHei UI" : L"Segoe UI"); }
+static int CALLBACK hasFont(const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM l) { *(bool*)l = true; return 0; }
+static const wchar_t* uiFont() { static const wchar_t* f = 0; if (!f) { bool ok = false; LOGFONTW q = {}; q.lfCharSet = DEFAULT_CHARSET; lstrcpyW(q.lfFaceName, L"Segoe UI Variable Text"); HDC dc = GetDC(0); EnumFontFamiliesExW(dc, &q, hasFont, (LPARAM)&ok, 0); ReleaseDC(0, dc); f = ok ? L"Segoe UI Variable Text" : L"Segoe UI"; } return f; }
+static HFONT mkFont(double px, int w) { return CreateFontW(-S(px), 0, 0, 0, w, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, g_lang == 13 ? L"Microsoft YaHei UI" : uiFont()); }
 static void setScale(UINT dpi) { g_k = dpi / 96.0; for (HFONT f : { g_f, g_fb, g_fs }) if (f) DeleteObject(f); g_f = mkFont(14, 400); g_fb = mkFont(15, 600); g_fs = mkFont(12, 400); }
 static void rr(HDC dc, RECT r, int rad, COLORREF c) {
     using namespace Gdiplus; Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); GraphicsPath p; int d = rad * 2; REAL x = r.left, y = r.top, w = r.right - r.left - 1, h = r.bottom - r.top - 1;
@@ -352,6 +373,7 @@ static void arrow(HDC dc, int x, int y, int dir, COLORREF c) { int a = S(3), b =
     if (dir == 0) lines(dc, { {x - a / 2,y - b},{x + a,y},{x - a / 2,y + b} }, c); else if (dir == 1) lines(dc, { {x + a / 2,y - b},{x - a,y},{x + a / 2,y + b} }, c); else lines(dc, { {x - b,y - a / 2},{x,y + a},{x + b,y - a / 2} }, c); }
 static void fill(HDC dc, RECT r, COLORREF c) { SetDCBrushColor(dc, c); FillRect(dc, &r, (HBRUSH)GetStockObject(DC_BRUSH)); }
 static void text(HDC dc, const ws& s, RECT r, COLORREF c, HFONT f, UINT fl = DT_LEFT) { SelectObject(dc, f); SetTextColor(dc, c); SetBkMode(dc, TRANSPARENT); DrawTextW(dc, s.c_str(), (int)s.size(), &r, fl | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX); }
+static int textW(HDC dc, const ws& s, HFONT f) { SelectObject(dc, f); SIZE z; GetTextExtentPoint32W(dc, s.c_str(), (int)s.size(), &z); return z.cx; }
 static void bmp(HDC dc, HBITMAP b, int x, int y, int s) {
     BITMAP m; if (!b || !GetObjectW(b, sizeof m, &m)) return; HDC d = CreateCompatibleDC(dc); HGDIOBJ o = SelectObject(d, b); BLENDFUNCTION f = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
     double q = min(1.0, min(s / (double)m.bmWidth, s / (double)abs(m.bmHeight))); int w = (int)(m.bmWidth * q), h = (int)(abs(m.bmHeight) * q);
@@ -361,6 +383,21 @@ static COLORREF onAccent(COLORREF c) { return (GetRValue(c) * 299 + GetGValue(c)
 static void paintBuf(HWND h, std::function<void(HDC, RECT)> f) {
     PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r); HDC m = CreateCompatibleDC(dc); HBITMAP b = CreateCompatibleBitmap(dc, r.right, r.bottom); HGDIOBJ o = SelectObject(m, b), fo = GetCurrentObject(m, OBJ_FONT);
     f(m, r); BitBlt(dc, 0, 0, r.right, r.bottom, m, 0, 0, SRCCOPY); SelectObject(m, fo); SelectObject(m, o); DeleteObject(b); DeleteDC(m); EndPaint(h, &ps);
+}
+
+static COLORREF mix(COLORREF a, COLORREF b, double t) { auto f = [&](int x, int y) { return (int)(x + (y - x) * t + .5); }; return RGB(f(GetRValue(a), GetRValue(b)), f(GetGValue(a), GetGValue(b)), f(GetBValue(a), GetBValue(b))); }
+static COLORREF accText() { return g_t.dark ? mix(g_t.accent, RGB(255, 255, 255), .55) : mix(g_t.accent, RGB(0, 0, 0), .3); } // kolor akcentu czytelny jako tekst
+static void card(HDC dc, RECT r, int rad, COLORREF c) { rr(dc, r, rad, mix(g_t.line, c, .15)); int b = max(1, S(1)); InflateRect(&r, -b, -b); rr(dc, r, rad - b, c); }
+static void backdrop(HDC dc, RECT r) { // miekki gradient z poswiatami; liczony raz na rozmiar i motyw
+    static HBITMAP bm = 0; static int bw, bh, bd = -1; int w = r.right, h = r.bottom; HDC m = CreateCompatibleDC(dc);
+    if (!bm || bw != w || bh != h || bd != g_t.dark) {
+        if (bm) DeleteObject(bm); bm = CreateCompatibleBitmap(dc, w, h); bw = w; bh = h; bd = g_t.dark; HGDIOBJ o = SelectObject(m, bm);
+        { using namespace Gdiplus; Graphics g(m); bool d = g_t.dark; LinearGradientBrush lb(Rect(-1, -1, w + 2, h + 2), d ? Color(255, 22, 29, 41) : Color(255, 247, 249, 252), d ? Color(255, 17, 22, 31) : Color(255, 233, 240, 249), LinearGradientModeVertical); g.FillRectangle(&lb, 0, 0, w, h);
+            auto glow = [&](double cx, double cy, double rad, Color c) { REAL R = (REAL)(rad * max(w, h)); GraphicsPath p; p.AddEllipse((REAL)(cx * w) - R, (REAL)(cy * h) - R, 2 * R, 2 * R); PathGradientBrush b(&p); b.SetCenterColor(c); Color e(0, c.GetR(), c.GetG(), c.GetB()); int n = 1; b.SetSurroundColors(&e, &n); REAL f[] = { 0, .35f, 1 }, q[] = { 0, .22f, 1 }; b.SetBlend(f, q, 3); g.FillPath(&b, &p); };
+            glow(.98, .02, .55, d ? Color(120, 24, 112, 124) : Color(200, 178, 238, 236)); glow(1.0, .75, .6, d ? Color(130, 32, 74, 150) : Color(190, 186, 212, 252)); glow(.02, 1.0, .45, d ? Color(105, 160, 84, 30) : Color(170, 255, 208, 170)); glow(.0, .1, .4, d ? Color(80, 40, 84, 160) : Color(130, 196, 218, 252)); }
+        SelectObject(m, o);
+    }
+    HGDIOBJ o = SelectObject(m, bm); BitBlt(dc, 0, 0, w, h, m, 0, 0, SRCCOPY); SelectObject(m, o); DeleteDC(m);
 }
 
 // ---------- pasek zadan ----------
@@ -429,10 +466,12 @@ static void hookThread() { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY
 enum { R_APP, R_FOLDER, R_CMD, R_HEAD, R_SEP, R_NOTE };
 struct Row { int kind; int app = -1; int depth = 0; ws text, cmd; Node* node = 0; int y = 0, h = 0; bool pin = false; };
 enum { A_LIST, A_ALL, A_RIGHT, A_PWR, A_PWRMENU, A_NONE };
-struct RItem { ws text, cmd; int y, h; bool head; int gapBefore; };
+struct RItem { ws text, cmd; int y, h; bool head; int gapBefore; ws icon; };
 static std::vector<Row> g_rows; static std::vector<RItem> g_right; static int g_area = A_NONE, g_idx, g_scroll, g_total; static bool g_all; static std::set<ws> g_open; static ws g_q;
 static int W, H, LW, g_listB; static bool g_popup; static POINT g_lastPt; static DWORD g_closed; static int g_drag = -1, g_dragS;
+static int g_ax, g_ay, g_ad0; static DWORD g_at; // wysuwanie menu
 static void hideMenu() { if (IsWindowVisible(g_menu)) { ShowWindow(g_menu, SW_HIDE); g_closed = GetTickCount(); } }
+static int LT() { return S(16); } // gora listy
 static bool selectable(const Row& r) { return r.kind == R_APP || r.kind == R_FOLDER || r.kind == R_CMD; }
 
 static void addTree(Node& n, int d) {
@@ -466,7 +505,7 @@ static void rebuild(bool keep = false) {
         for (auto& p : g_s.pins) { auto i = C.byKey.find(p); if (i == C.byKey.end()) continue; Row r{ R_APP }; r.app = i->second; r.text = C.apps[r.app].name; r.pin = true; used.insert(p); g_rows.push_back(r); }
         if (g_s.frequent) {
             std::vector<std::pair<int, int>> v; for (size_t i = 0; i < C.apps.size(); i++) { auto& a = C.apps[i]; if (used.count(a.key) || g_s.hidden.count(a.key) || junk(a) || (a.store && !g_s.store)) continue; auto r = g_s.runs.find(a.key); int u = a.use + (r == g_s.runs.end() ? 0 : r->second * 3); if (u) v.push_back({ -u, (int)i }); }
-            std::sort(v.begin(), v.end()); int rh = S(g_s.big ? 42 : 30), room = (g_listB - S(10)) / rh - (int)g_rows.size() - 1;
+            std::sort(v.begin(), v.end()); int rh = S(g_s.big ? 42 : 30), room = (g_listB - LT()) / rh - (int)g_rows.size() - 1;
             if (!v.empty() && room > 0 && !g_rows.empty()) g_rows.push_back(Row{ R_SEP });
             std::set<ws> names; for (auto& x : v) { if (room <= 0) break; if (!names.insert(C.apps[x.second].fld).second) continue; Row r{ R_APP }; r.app = x.second; r.text = C.apps[r.app].name; g_rows.push_back(r); room--; }
         }
@@ -475,57 +514,69 @@ static void rebuild(bool keep = false) {
     int y = 0; bool sm = !g_s.big || g_all || !g_q.empty(); for (auto& r : g_rows) { r.y = y; r.h = r.kind == R_SEP ? S(9) : r.kind == R_HEAD ? S(28) : S(sm ? 30 : 42); y += r.h; } g_total = y;
     if (!keep) { g_scroll = 0; g_area = A_NONE; if (!g_q.empty()) for (size_t i = 0; i < g_rows.size(); i++) if (selectable(g_rows[i])) { g_area = A_LIST; g_idx = (int)i; break; } }
     else if (g_area == A_LIST && (g_idx >= (int)g_rows.size() || !selectable(g_rows[g_idx]))) g_area = A_NONE;
-    g_scroll = max(0, min(g_scroll, g_total - (g_listB - S(10)))); InvalidateRect(g_menu, 0, 0);
+    g_scroll = max(0, min(g_scroll, g_total - (g_listB - LT()))); InvalidateRect(g_menu, 0, 0);
 }
-static RECT rcAll() { return { S(10), g_listB + S(5), LW - S(10), g_listB + S(39) }; }
-static RECT rcSearch() { return { S(12), H - S(50), LW - S(12), H - S(12) }; }
-static RECT rcPwr() { return { LW + S(12), H - S(50), W - S(46), H - S(12) }; }
-static RECT rcPwrM() { return { W - S(42), H - S(50), W - S(12), H - S(12) }; }
-static RECT rcRow(const Row& r) { int y = S(10) + r.y - g_scroll; return { S(10), y, LW - S(10), y + r.h }; }
+static RECT rcAll() { return { S(14), g_listB + S(5), LW - S(10), g_listB + S(39) }; }
+static RECT rcSearch() { return { S(18), H - S(56), LW - S(14), H - S(18) }; }
+static RECT rcPwr() { return { LW + S(12), H - S(52), W - S(54), H - S(14) }; }
+static RECT rcPwrM() { return { W - S(50), H - S(52), W - S(14), H - S(14) }; }
+static RECT rcRow(const Row& r) { int y = LT() + r.y - g_scroll; return { S(14), y, LW - S(10), y + r.h }; }
 static RECT rcRight(const RItem& r) { return { LW + S(10), r.y, W - S(10), r.y + r.h }; }
 static void buildRight() {
     g_right.clear(); wchar_t u[256]; DWORD n = 256; ws name; HMODULE sec = LoadLibraryExW(L"secur32.dll", 0, LOAD_LIBRARY_SEARCH_SYSTEM32); // pelna nazwa uzytkownika
     if (sec) { auto f = (BOOLEAN(WINAPI*)(int, LPWSTR, PULONG))(void*)GetProcAddress(sec, "GetUserNameExW"); ULONG m = 256; if (f && f(3, u, &m) && m) name = u; FreeLibrary(sec); }
     if (name.empty()) { n = 256; if (GetUserNameW(u, &n)) name = u; }
-    int y = S(12), last = 0; g_right.push_back({ name, L"shell:Profile", y, S(44), true, 0 }); y += S(52);
-    for (int pass = 0, i = 0; i < NPLACES; i++) { (void)pass; if (!(g_s.right >> i & 1)) continue; bool gap = PLACES[i].grp != last; last = PLACES[i].grp; if (gap) y += S(9); if (y + S(32) > H - S(56)) break; g_right.push_back({ T(PLACES[i].pl, PLACES[i].en), PLACES[i].cmd, y, S(32), false, gap }); y += S(32); }
+    int y = S(12), last = 0; g_right.push_back({ name, L"shell:Profile", y, S(44), true, 0, L"" }); y += S(52);
+    for (int pass = 0, i = 0; i < NPLACES; i++) { (void)pass; if (!(g_s.right >> i & 1)) continue; bool gap = PLACES[i].grp != last; last = PLACES[i].grp; if (gap) y += S(9); if (y + S(32) > H - S(56)) break; g_right.push_back({ T(PLACES[i].pl, PLACES[i].en), PLACES[i].cmd, y, S(32), false, gap, PLACES[i].icon ? PLACES[i].icon : PLACES[i].cmd }); y += S(32); }
 }
+static Gdiplus::Bitmap* avatar() { // zdjecie konta Windows, jesli jest
+    static bool done = false; static Gdiplus::Bitmap* b = 0; if (done) return b; done = true; HANDLE t; if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)) return 0; BYTE u[256]; DWORD n = 0;
+    if (GetTokenInformation(t, TokenUser, u, sizeof u, &n)) { LPWSTR sid = 0; if (ConvertSidToStringSidW(((TOKEN_USER*)u)->User.Sid, &sid)) { wchar_t p[MAX_PATH]; DWORD z = sizeof p; if (!RegGetValueW(HKEY_LOCAL_MACHINE, (ws(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AccountPicture\\Users\\") + sid).c_str(), L"Image96", RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, 0, p, &z)) { auto* x = new Gdiplus::Bitmap(p); if (x->GetLastStatus() == Gdiplus::Ok && x->GetWidth()) b = x; else delete x; } LocalFree(sid); } }
+    CloseHandle(t); return b;
+}
+static void selRow(HDC dc, RECT q, COLORREF c) { rr(dc, q, S(8), c); RECT b = { q.left + S(1), (q.top + q.bottom) / 2 - S(8), q.left + S(4), (q.top + q.bottom) / 2 + S(8) }; rr(dc, b, S(1.5), g_t.accent); }
+static ws cmdIcon(const ws& c) { if (c.compare(0, 9, L"search-ms") == 0) return L"res:shell32.dll|22"; if (c.compare(0, 12, L"ms-settings:") == 0 || c == L"windowsdefender:") return SETICON; wchar_t b[MAX_PATH]; if (SearchPathW(0, c.c_str(), L".exe", MAX_PATH, b, 0)) return b; return PathFileExistsW(c.c_str()) ? c : L"res:shell32.dll|24"; }
 static void paintMenu(HDC dc, RECT rc) {
-    fill(dc, rc, g_t.bg); RECT rp = { LW, 0, W, H }; fill(dc, rp, g_t.bg2);
-    IntersectClipRect(dc, 0, S(10), LW, g_listB); bool sm = !g_s.big || g_all || !g_q.empty(); int is = S(sm ? 20 : 32);
+    backdrop(dc, rc); card(dc, { S(8), S(8), LW - S(4), H - S(8) }, S(12), g_t.bg); COLORREF glass = mix(g_t.accent, g_t.dark ? RGB(64, 70, 86) : RGB(255, 255, 255), g_t.dark ? .8 : .82);
+    IntersectClipRect(dc, 0, LT(), LW, g_listB); bool sm = !g_s.big || g_all || !g_q.empty(); int is = S(sm ? 20 : 28);
     for (size_t i = 0; i < g_rows.size(); i++) {
-        auto& r = g_rows[i]; RECT q = rcRow(r); if (q.bottom < S(10) || q.top > g_listB) continue; bool sel = g_area == A_LIST && g_idx == (int)i;
-        if (r.kind == R_SEP) { RECT l = { S(20), q.top + r.h / 2, LW - S(20), q.top + r.h / 2 + 1 }; fill(dc, l, g_t.line); continue; }
-        if (r.kind == R_HEAD) { q.left += S(8); q.top += S(4); text(dc, r.text, q, g_t.dim, g_fs); continue; }
-        if (r.kind == R_NOTE) { q.left += S(8); text(dc, r.text, q, g_t.dim, g_f); continue; }
-        if (sel) rr(dc, q, S(5), g_t.hover);
-        int x = q.left + S(8) + r.depth * S(18), iy = q.top + (r.h - is) / 2;
-        if (r.kind == R_FOLDER) { arrow(dc, x + S(5), q.top + r.h / 2, g_open.count(r.node->key) ? 2 : 0, g_t.dim); x += S(16); static ws wf = known(FOLDERID_Windows); bmp(dc, getIcon(wf, is), x, iy, is); }
-        else if (r.kind == R_APP) bmp(dc, getIcon(iconPath(g_cat->apps[r.app]), is), x, iy, is);
-        else { RECT d = { x + S(6), q.top + r.h / 2 - S(4), x + S(14), q.top + r.h / 2 + S(4) }; rr(dc, d, S(4), g_t.accent); }
-        q.left = x + is + S(10); q.right -= S(6); text(dc, r.text, q, g_t.text, g_f);
+        auto& r = g_rows[i]; RECT q = rcRow(r); if (q.bottom < LT() || q.top > g_listB) continue; bool sel = g_area == A_LIST && g_idx == (int)i;
+        if (r.kind == R_SEP) { RECT l = { S(26), q.top + r.h / 2, LW - S(22), q.top + r.h / 2 + 1 }; fill(dc, l, g_t.line); continue; }
+        if (r.kind == R_HEAD) { q.left += S(10); q.top += S(4); text(dc, r.text, q, g_t.dim, g_fs); continue; }
+        if (r.kind == R_NOTE) { q.left += S(10); text(dc, r.text, q, g_t.dim, g_f); continue; }
+        if (sel) selRow(dc, q, g_t.hover);
+        int x = q.left + S(12) + r.depth * S(18), iy = q.top + (r.h - is) / 2;
+        if (r.kind == R_FOLDER) { arrow(dc, x + S(4), q.top + r.h / 2, g_open.count(r.node->key) ? 2 : 0, g_t.dim); x += S(16); static ws wf = known(FOLDERID_Windows); bmp(dc, getIcon(wf, is), x, iy, is); }
+        else bmp(dc, getIcon(r.kind == R_APP ? iconPath(g_cat->apps[r.app]) : cmdIcon(r.cmd), is), x, iy, is);
+        q.left = x + is + S(12); q.right -= S(8); text(dc, r.text, q, g_t.text, g_f);
     }
-    SelectClipRgn(dc, 0); int vh = g_listB - S(10);
-    if (g_total > vh) { int bh = max(S(30), vh * vh / g_total), by = S(10) + (int)((double)(vh - bh) * g_scroll / (g_total - vh)); RECT b = { LW - S(8), by, LW - S(4), by + bh }; rr(dc, b, S(2), g_t.dim); }
-    RECT l = { S(20), g_listB + 1, LW - S(20), g_listB + 2 }; fill(dc, l, g_t.line);
-    RECT a = rcAll(); if (g_area == A_ALL) rr(dc, a, S(5), g_t.hover); arrow(dc, a.left + S(16), (a.top + a.bottom) / 2, g_all || !g_q.empty() ? 1 : 0, g_t.text); a.left += S(32); text(dc, g_all || !g_q.empty() ? T(L"Wstecz", L"Back") : T(L"Wszystkie programy", L"All programs"), a, g_t.text, g_f);
-    RECT s = rcSearch(); rr(dc, s, S(6), g_t.accent); RECT si = s; InflateRect(&si, -max(1, S(1)), -max(1, S(1))); rr(dc, si, S(5), g_t.bg);
-    { using namespace Gdiplus; Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); Pen p(Color(GetRValue(g_t.dim), GetGValue(g_t.dim), GetBValue(g_t.dim)), (REAL)(1.6 * g_k)); int cy = (s.top + s.bottom) / 2, x = s.left + S(12); g.DrawEllipse(&p, x, cy - S(6), S(10), S(10)); g.DrawLine(&p, x + S(9), cy + S(3), x + S(13), cy + S(7)); }
+    SelectClipRgn(dc, 0); int vh = g_listB - LT();
+    if (g_total > vh) { int bh = max(S(30), vh * vh / g_total), by = LT() + (int)((double)(vh - bh) * g_scroll / (g_total - vh)); RECT b = { LW - S(11), by, LW - S(7), by + bh }; rr(dc, b, S(2), mix(g_t.dim, g_t.bg, .45)); }
+    RECT l = { S(26), g_listB + 1, LW - S(22), g_listB + 2 }; fill(dc, l, g_t.line);
+    RECT a = rcAll(); if (g_area == A_ALL) selRow(dc, a, g_t.hover); arrow(dc, a.left + S(20), (a.top + a.bottom) / 2, g_all || !g_q.empty() ? 1 : 0, g_t.text); a.left += S(38); text(dc, g_all || !g_q.empty() ? T(L"Wstecz", L"Back") : T(L"Wszystkie programy", L"All programs"), a, g_t.text, g_f);
+    RECT s = rcSearch(); rr(dc, s, S(10), mix(g_t.accent, g_t.bg, .25)); RECT si = s; int bw = max(1, S(1.5)); InflateRect(&si, -bw, -bw); rr(dc, si, S(9), g_t.bg);
+    { using namespace Gdiplus; Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); COLORREF c = accText(); Pen p(Color(GetRValue(c), GetGValue(c), GetBValue(c)), (REAL)(1.7 * g_k)); p.SetEndCap(LineCapRound); int cy = (s.top + s.bottom) / 2, x = s.left + S(13); g.DrawEllipse(&p, x, cy - S(6), S(10), S(10)); g.DrawLine(&p, x + S(9), cy + S(3), x + S(13), cy + S(7)); }
     for (size_t i = 0; i < g_right.size(); i++) {
-        auto& r = g_right[i]; RECT q = rcRight(r); if (r.gapBefore) { RECT m = { q.left + S(8), q.top - S(5), q.right - S(8), q.top - S(5) + 1 }; fill(dc, m, g_t.line); }
-        if (g_area == A_RIGHT && g_idx == (int)i) rr(dc, q, S(5), g_t.hover); q.left += S(10); q.right -= S(6);
-        if (r.head) { RECT c = { q.left, q.top + S(8), q.left + S(28), q.top + S(36) }; rr(dc, c, S(14), g_t.accent); text(dc, r.text.empty() ? L"?" : ws(1, towupper(r.text[0])), c, onAccent(g_t.accent), g_fb, DT_CENTER); q.left += S(38); }
+        auto& r = g_right[i]; RECT q = rcRight(r); if (r.gapBefore) { RECT m = { q.left + S(10), q.top - S(5), q.right - S(10), q.top - S(5) + 1 }; fill(dc, m, mix(g_t.line, g_t.accent, .12)); }
+        if (g_area == A_RIGHT && g_idx == (int)i) selRow(dc, q, glass); q.left += S(12); q.right -= S(6);
+        if (r.head) {
+            RECT c = { q.left - S(2), q.top + S(5), q.left + S(32), q.top + S(39) }; int d = c.right - c.left; rr(dc, { c.left - S(2), c.top - S(2), c.right + S(2), c.bottom + S(2) }, S(19), g_t.bg);
+            if (auto* v = avatar()) { using namespace Gdiplus; Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); g.SetInterpolationMode(InterpolationModeHighQualityBicubic); Bitmap t(d, d, PixelFormat32bppARGB); { Graphics k(&t); k.SetInterpolationMode(InterpolationModeHighQualityBicubic); k.DrawImage(v, Rect(0, 0, d, d)); } TextureBrush tb(&t); tb.TranslateTransform((REAL)c.left, (REAL)c.top); g.FillEllipse(&tb, c.left, c.top, d - 1, d - 1); }
+            else { rr(dc, c, d / 2, g_t.accent); text(dc, r.text.empty() ? L"?" : ws(1, towupper(r.text[0])), c, onAccent(g_t.accent), g_fb, DT_CENTER); } q.left += S(42); }
+        else { int z = S(20); bmp(dc, getIcon(r.icon, z), q.left, q.top + (r.h - z) / 2, z); q.left += S(32); }
         text(dc, r.text, q, g_t.text, r.head ? g_fb : g_f);
     }
-    RECT p = rcPwr(), pm = rcPwrM(); rr(dc, p, S(5), g_area == A_PWR ? g_t.accent : g_t.hover); rr(dc, pm, S(5), g_area == A_PWRMENU ? g_t.accent : g_t.hover);
-    text(dc, T(L"Zamknij system", L"Shut down"), p, g_area == A_PWR ? onAccent(g_t.accent) : g_t.text, g_f, DT_CENTER); arrow(dc, (pm.left + pm.right) / 2, (pm.top + pm.bottom) / 2, 0, g_area == A_PWRMENU ? onAccent(g_t.accent) : g_t.text);
+    RECT p = rcPwr(), pm = rcPwrM(); bool h1 = g_area == A_PWR, h2 = g_area == A_PWRMENU; COLORREF pc = h1 ? RGB(255, 255, 255) : g_t.text; card(dc, p, S(10), h1 ? RGB(242, 101, 34) : g_t.bg); card(dc, pm, S(10), h2 ? g_t.accent : g_t.bg);
+    ws pt = T(L"Zamknij system", L"Shut down"); int tw = textW(dc, pt, g_f), iw = S(14), room = p.right - p.left - S(16), gx = p.left + max(S(8), (int)(p.right - p.left - tw - iw - S(8)) / 2), cy = (p.top + p.bottom) / 2; (void)room;
+    { using namespace Gdiplus; Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); COLORREF c = h1 ? pc : RGB(242, 101, 34); Pen q(Color(GetRValue(c), GetGValue(c), GetBValue(c)), (REAL)(1.7 * g_k)); q.SetStartCap(LineCapRound); q.SetEndCap(LineCapRound); g.DrawArc(&q, gx, cy - S(6), S(12), S(12), -55, 290); g.DrawLine(&q, gx + S(6), cy - S(8), gx + S(6), cy - S(1)); }
+    text(dc, pt, { gx + iw + S(8), p.top, p.right - S(6), p.bottom }, pc, g_f); arrow(dc, (pm.left + pm.right) / 2, (pm.top + pm.bottom) / 2, 0, h2 ? onAccent(g_t.accent) : g_t.text);
 }
 static void hit(POINT p, int& ar, int& ix) {
     ar = A_NONE; ix = 0; RECT a = rcAll(), b = rcPwr(), c = rcPwrM(); if (PtInRect(&a, p)) { ar = A_ALL; return; } if (PtInRect(&b, p)) { ar = A_PWR; return; } if (PtInRect(&c, p)) { ar = A_PWRMENU; return; }
-    if (p.x < LW && p.y >= S(10) && p.y < g_listB) for (size_t i = 0; i < g_rows.size(); i++) { RECT r = rcRow(g_rows[i]); if (PtInRect(&r, p) && selectable(g_rows[i])) { ar = A_LIST; ix = (int)i; return; } }
+    if (p.x < LW && p.y >= LT() && p.y < g_listB) for (size_t i = 0; i < g_rows.size(); i++) { RECT r = rcRow(g_rows[i]); if (PtInRect(&r, p) && selectable(g_rows[i])) { ar = A_LIST; ix = (int)i; return; } }
     for (size_t i = 0; i < g_right.size(); i++) { RECT r = rcRight(g_right[i]); if (PtInRect(&r, p)) { ar = A_RIGHT; ix = (int)i; return; } }
 }
-static void ensure() { if (g_area != A_LIST) return; auto& r = g_rows[g_idx]; int v = g_listB - S(10); if (r.y < g_scroll) g_scroll = g_idx <= 1 ? 0 : r.y; if (r.y + r.h > g_scroll + v) g_scroll = r.y + r.h - v; }
+static void ensure() { if (g_area != A_LIST) return; auto& r = g_rows[g_idx]; int v = g_listB - LT(); if (r.y < g_scroll) g_scroll = g_idx <= 1 ? 0 : r.y; if (r.y + r.h > g_scroll + v) g_scroll = r.y + r.h - v; }
 static int popup(HMENU m, POINT p, UINT f = 0) { g_popup = true; int r = TrackPopupMenuEx(m, TPM_RETURNCMD | TPM_NONOTIFY | f, p.x, p.y, g_menu, 0); g_popup = false; return r; }
 static HMENU powerItems() {
     HMENU m = CreatePopupMenu(); AppendMenuW(m, 0, P_LOGOFF, T(L"Wyloguj się", L"Sign out")); AppendMenuW(m, 0, P_LOCK, T(L"Zablokuj", L"Lock")); AppendMenuW(m, MF_SEPARATOR, 0, 0); AppendMenuW(m, 0, P_SLEEP, T(L"Uśpij", L"Sleep"));
@@ -585,17 +636,18 @@ static LRESULT CALLBACK menuProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_COMMAND: if (HIWORD(w) == EN_CHANGE) { wchar_t b[256]; GetWindowTextW(g_edit, b, 256); g_q = b; size_t i = g_q.find_first_not_of(L' '); g_q = i == ws::npos ? L"" : g_q.substr(i); InvalidateRect(g_edit, 0, 1); rebuild(); } return 0;
     case WM_CTLCOLOREDIT: SetTextColor((HDC)w, g_t.text); SetBkColor((HDC)w, g_t.bg); if (br) DeleteObject(br); br = CreateSolidBrush(g_t.bg); return (LRESULT)br;
     case WM_MOUSEMOVE: {
-        POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; if (g_drag >= 0) { int vh = g_listB - S(10), bh = max(S(30), vh * vh / g_total); g_scroll = max(0, min(g_total - vh, g_dragS + (int)((double)(p.y - g_drag) * (g_total - vh) / max(1, vh - bh)))); InvalidateRect(h, 0, 0); return 0; }
+        POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; if (g_drag >= 0) { int vh = g_listB - LT(), bh = max(S(30), vh * vh / g_total); g_scroll = max(0, min(g_total - vh, g_dragS + (int)((double)(p.y - g_drag) * (g_total - vh) / max(1, vh - bh)))); InvalidateRect(h, 0, 0); return 0; }
         if (p.x == g_lastPt.x && p.y == g_lastPt.y) return 0; bool first = g_lastPt.x == -9999; g_lastPt = p; if (first) return 0; // nieruchoma mysz nie zmienia zaznaczenia
         int a, i; hit(p, a, i); if (a != g_area || i != g_idx) { if (a == A_NONE && !g_q.empty()) return 0; g_area = a; g_idx = i; InvalidateRect(h, 0, 0); } TRACKMOUSEEVENT t = { sizeof t, TME_LEAVE, h, 0 }; TrackMouseEvent(&t); return 0; }
     case WM_MOUSELEAVE: if (!g_popup && g_q.empty()) { g_area = A_NONE; InvalidateRect(h, 0, 0); } return 0;
-    case WM_LBUTTONDOWN: { int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l); if (x > LW - S(12) && x < LW && y < g_listB && g_total > g_listB - S(10)) { g_drag = y; g_dragS = g_scroll; SetCapture(h); } return 0; }
+    case WM_LBUTTONDOWN: { int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l); if (x > LW - S(16) && x < LW && y < g_listB && g_total > g_listB - LT()) { g_drag = y; g_dragS = g_scroll; SetCapture(h); } return 0; }
     case WM_CAPTURECHANGED: g_drag = -1; return 0;
     case WM_LBUTTONUP: { if (g_drag >= 0) { ReleaseCapture(); g_drag = -1; return 0; } int a, i; hit({ GET_X_LPARAM(l), GET_Y_LPARAM(l) }, a, i); if (a != A_NONE) { g_area = a; g_idx = i; activate(dn(VK_CONTROL) && dn(VK_SHIFT)); } return 0; }
     case WM_RBUTTONUP: { POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; int a, i; hit(p, a, i); ClientToScreen(h, &p);
         if (a == A_LIST && g_rows[i].kind == R_APP) { g_area = a; g_idx = i; InvalidateRect(h, 0, 0); if (appMenu(g_cat->apps[g_rows[i].app], p, !g_rows[i].pin && !g_all && g_q.empty(), 0)) hideMenu(); }
         else if (a == A_NONE || a == A_ALL) { HMENU k = CreatePopupMenu(); AppendMenuW(k, 0, 1, T(L"Ustawienia menu...", L"Menu settings...")); int c = popup(k, p); DestroyMenu(k); if (c) { hideMenu(); openSettings(); } } return 0; }
-    case WM_MOUSEWHEEL: g_scroll = max(0, min(g_scroll - GET_WHEEL_DELTA_WPARAM(w) * S(90) / 120, g_total - (g_listB - S(10)))); g_lastPt.x = -9998; InvalidateRect(h, 0, 0); return 0;
+    case WM_MOUSEWHEEL: g_scroll = max(0, min(g_scroll - GET_WHEEL_DELTA_WPARAM(w) * S(90) / 120, g_total - (g_listB - LT()))); g_lastPt.x = -9998; InvalidateRect(h, 0, 0); return 0;
+    case WM_TIMER: if (w == 5) { double t = min(1.0, (GetTickCount() - g_at) / 130.0), e = 1 - (1 - t) * (1 - t) * (1 - t); SetLayeredWindowAttributes(h, 0, (BYTE)(255 * e), LWA_ALPHA); SetWindowPos(h, 0, g_ax, g_ay + (int)(g_ad0 * (1 - e)), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); if (t >= 1) KillTimer(h, 5); } return 0;
     case WM_CLOSE: hideMenu(); return 0;
     } return DefWindowProcW(h, m, w, l);
 }
@@ -640,10 +692,11 @@ static void showMenu(bool click, POINT cp, bool forceMain) {
     if ((edge == 1 || edge == 3) && g_s.pos == 0 && !IsRectEmpty(&st)) x = max((int)wa.left + g, (int)st.left);
     if (GetTickCount() - g_scanTime > 30000) startScan();
     if (g_s.style == 1 && !forceMain) { classicMenu({ x, y }, (edge == 3 ? TPM_BOTTOMALIGN : TPM_TOPALIGN) | (edge == 2 ? TPM_RIGHTALIGN : TPM_LEFTALIGN)); return; }
-    W = min(S(570), (int)(wa.right - wa.left) - 2 * g); LW = W * 345 / 570; H = min(S(620), (int)(wa.bottom - wa.top) - 2 * g); g_listB = H - S(100); if (edge == 3) y -= H; if (edge == 2) x -= W; x = max((int)wa.left + g, min(x, (int)wa.right - g - W));
+    W = min(S(590), (int)(wa.right - wa.left) - 2 * g); LW = W * 352 / 590; H = min(S(640), (int)(wa.bottom - wa.top) - 2 * g); g_listB = H - S(106); if (edge == 3) y -= H; if (edge == 2) x -= W; x = max((int)wa.left + g, min(x, (int)wa.right - g - W));
     g_all = false; g_open.clear(); g_q.clear(); g_lastPt = { -9999, 0 }; g_drag = -1; SetWindowTextW(g_edit, L""); SendMessageW(g_edit, WM_SETFONT, (WPARAM)g_f, 0);
     RECT s = rcSearch(); int eh = S(20); SetWindowPos(g_edit, 0, s.left + S(34), (s.top + s.bottom - eh) / 2, s.right - s.left - S(44), eh, SWP_NOZORDER); buildRight(); rebuild();
-    BOOL dk = g_t.dark; DwmSetWindowAttribute(g_menu, 20, &dk, 4); int cr = 2; DwmSetWindowAttribute(g_menu, 33, &cr, 4); SetWindowPos(g_menu, HWND_TOPMOST, x, y, W, H, SWP_SHOWWINDOW); toFront(g_menu); SetFocus(g_edit);
+    BOOL dk = g_t.dark; DwmSetWindowAttribute(g_menu, 20, &dk, 4); int cr = 2; DwmSetWindowAttribute(g_menu, 33, &cr, 4); BOOL an = TRUE; SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &an, 0); g_ax = x; g_ay = y; g_ad0 = edge == 1 ? -S(14) : edge == 3 ? S(14) : 0; g_at = GetTickCount();
+    SetLayeredWindowAttributes(g_menu, 0, an ? 0 : 255, LWA_ALPHA); SetWindowPos(g_menu, HWND_TOPMOST, x, y + (an ? g_ad0 : 0), W, H, SWP_SHOWWINDOW); if (an) SetTimer(g_menu, 5, 10, 0); toFront(g_menu); SetFocus(g_edit);
 }
 
 // ---------- okno ustawien ----------
@@ -706,15 +759,14 @@ static void loadAd() { // jeden program na otwarcie ustawien, bez animacji
 struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 668; enum { O_PLACE = 100, O_LANG = 200, O_AD = 300, O_FEED = 400 };
 static void setLayout() {
     double k = g_k; g_k = g_sk; g_ctl.clear(); int y = S(78); auto& o = opts(); g_ctl.push_back({ { S(368), y + S(3), S(522), y + S(33) }, O_LANG, 0 }); y += S(36);
-    for (int i = 0; i < (int)o.size(); i++) { if (o[i].ch.empty()) g_ctl.push_back({ { S(480), y + S(7), S(522), y + S(29) }, i, -1 }); else { int n = (int)o[i].ch.size(), w = S(n == 3 ? 92 : 112), x = S(526) - n * w; for (int j = 0; j < n; j++) g_ctl.push_back({ { x + j * w, y + S(3), x + (j + 1) * w - S(4), y + S(33) }, i, j }); } y += S(36); }
+    for (int i = 0; i < (int)o.size(); i++) { if (o[i].ch.empty()) g_ctl.push_back({ { S(480), y + S(7), S(522), y + S(29) }, i, -1 }); else { int n = (int)o[i].ch.size(), w = S(n == 3 ? 92 : 112), x = S(526) - n * w; for (int j = 0; j < n; j++) g_ctl.push_back({ { x + j * w, y + S(3), x + (j + 1) * w - S(4), y + S(33) }, i, j }); } y += S(i == 3 ? 44 : 36); }
     y += S(30); for (int i = 0; i < NPLACES; i++) { int cx = S(24) + (i % 4) * S(126), cy = y + (i / 4) * S(33); g_ctl.push_back({ { cx, cy, cx + S(120), cy + S(28) }, O_PLACE, i }); } g_ctl.push_back({ { S(322), y - S(29), S(522), y - S(3) }, O_FEED, 0 }); g_ctl.push_back({ { 0, S(SH_ - 48), S(SW_), S(SH_) }, O_AD, 0 }); g_k = k;
 }
-static int textW(HDC dc, const ws& s, HFONT f) { SelectObject(dc, f); SIZE z; GetTextExtentPoint32W(dc, s.c_str(), (int)s.size(), &z); return z.cx; }
 static void paintSet(HDC dc, RECT rc) {
-    double k = g_k; g_k = g_sk; HFONT f = mkFont(14, 400), b = mkFont(20, 600), s = mkFont(12, 400), sb = mkFont(14, 600); fill(dc, rc, g_t.bg);
+    double k = g_k; g_k = g_sk; HFONT f = mkFont(14, 400), b = mkFont(20, 600), s = mkFont(12, 400), sb = mkFont(14, 600); backdrop(dc, rc); card(dc, { S(12), S(74), S(SW_ - 12), S(262) }, S(12), g_t.bg); card(dc, { S(12), S(268), S(SW_ - 12), S(450) }, S(12), g_t.bg); { RECT br = { 0, S(SH_ - 48), rc.right, rc.bottom }; fill(dc, br, g_t.bg); }
     HICON ic = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(1), IMAGE_ICON, S(44), S(44), 0); DrawIconEx(dc, S(22), S(16), ic, S(44), S(44), 0, 0, DI_NORMAL); DestroyIcon(ic);
     text(dc, APPNAME, { S(78), S(14), S(520), S(40) }, g_t.text, b); text(dc, ws(T(L"otworzy wszystko po staremu", L"opens everything the classic way")) + L"  ·  " VER + T(L" (wersja testowa)", L" (test version)") + L"  ·  pakersoft.com", { S(78), S(40), S(526), S(60) }, g_t.dim, s);
-    auto& o = opts(); int y = S(78); text(dc, T(L"Język", L"Language"), { S(24), y, S(340), y + S(36) }, g_t.text, f); y += S(36); for (auto& x : o) { int rx = x.ch.empty() ? 470 : 526 - (int)x.ch.size() * (x.ch.size() == 3 ? 92 : 112) - 6; text(dc, T(x.pl, x.en), { S(24), y, S(rx), y + S(36) }, g_t.text, f); y += S(36); }
+    auto& o = opts(); int y = S(78); text(dc, T(L"Język", L"Language"), { S(24), y, S(340), y + S(36) }, g_t.text, f); y += S(36); for (auto& x : o) { int rx = x.ch.empty() ? 470 : 526 - (int)x.ch.size() * (x.ch.size() == 3 ? 92 : 112) - 6; text(dc, T(x.pl, x.en), { S(24), y, S(rx), y + S(36) }, g_t.text, f); y += S(&x - &o[0] == 3 ? 44 : 36); }
     text(dc, T(L"Prawa kolumna", L"Right column"), { S(24), y + S(2), S(320), y + S(28) }, g_t.text, sb);
     for (size_t i = 0; i < g_ctl.size(); i++) {
         auto& c = g_ctl[i]; if (c.o == O_AD) continue;
@@ -722,15 +774,20 @@ static void paintSet(HDC dc, RECT rc) {
         if (g_foc == (int)i) { RECT z = c.r; InflateRect(&z, S(2), S(2)); rr(dc, z, S(7), g_t.text); }
         if (c.o == O_LANG) { rr(dc, c.r, S(6), g_t.bg2); RECT q = c.r; q.left += S(12); q.right -= S(26); text(dc, g_s.lang ? LNAME[g_s.lang - 1] : T(L"System", L"System"), q, g_t.text, f); arrow(dc, c.r.right - S(15), (c.r.top + c.r.bottom) / 2, 2, g_t.dim); continue; }
         if (c.v < 0) { bool on = o[c.o].v ? *o[c.o].v != 0 : autostart(); rr(dc, c.r, S(11), on ? g_t.accent : g_t.dim); int d = S(16), kx = on ? c.r.right - d - S(3) : c.r.left + S(3); rr(dc, { kx, c.r.top + S(3), kx + d, c.r.top + S(3) + d }, S(8), on ? onAccent(g_t.accent) : g_t.bg); continue; }
-        bool on = c.o == O_PLACE ? g_s.right >> c.v & 1 : *o[c.o].v == c.v; rr(dc, c.r, S(6), on ? g_t.accent : g_t.bg2); ws t = c.o == O_PLACE ? T(PLACES[c.v].pl, PLACES[c.v].en) : T(o[c.o].ch[c.v].first, o[c.o].ch[c.v].second); RECT q = c.r; InflateRect(&q, -S(4), 0); text(dc, t, q, on ? onAccent(g_t.accent) : g_t.text, c.o == O_PLACE || textW(dc, t, f) > q.right - q.left ? s : f, DT_CENTER);
+        bool on = c.o == O_PLACE ? g_s.right >> c.v & 1 : *o[c.o].v == c.v; ws t = c.o == O_PLACE ? T(PLACES[c.v].pl, PLACES[c.v].en) : T(o[c.o].ch[c.v].first, o[c.o].ch[c.v].second); RECT q = c.r;
+        if (c.o == O_PLACE) { // wlaczone: delikatny akcent i znaczek, wylaczone: puste
+            card(dc, c.r, S(9), on ? mix(g_t.bg, g_t.accent, g_t.dark ? .28 : .1) : g_t.bg); int cx = q.left + S(14), cy = (q.top + q.bottom) / 2; if (on) lines(dc, { { cx - S(4), cy }, { cx - S(1), cy + S(3) }, { cx + S(4), cy - S(4) } }, accText(), 1.8); else { RECT z = { cx - S(2), cy - S(2), cx + S(2), cy + S(2) }; rr(dc, z, S(2), g_t.line); }
+            q.left += S(24); q.right -= S(4); text(dc, t, q, on ? g_t.text : g_t.dim, s); continue; }
+        if (c.v == 0) { RECT z = { c.r.left - S(3), c.r.top - S(1), S(526) - S(1), c.r.bottom + S(1) }; rr(dc, z, S(10), g_t.bg2); if (g_foc == (int)i) { RECT z2 = c.r; rr(dc, z2, S(8), g_t.text); } }
+        if (on) { RECT z = c.r; if (g_foc == (int)i) InflateRect(&z, -S(2), -S(2)); rr(dc, z, S(8), g_t.accent); } InflateRect(&q, -S(4), 0); text(dc, t, q, on ? onAccent(g_t.accent) : g_t.text, textW(dc, t, f) > q.right - q.left ? s : f, DT_CENTER);
     }
-    RECT n = { S(24), S(SH_ - 98), rc.right - S(24), S(SH_ - 52) }; SelectObject(dc, s); SetTextColor(dc, g_t.dim); DrawTextW(dc, T(L"Shift + klawisz Windows albo Shift + kliknięcie Start otwiera menu systemowe. Program wyłączysz ikoną przy zegarze.", L"Shift + Windows key or Shift + clicking Start opens the system menu. Exit from the icon near the clock."), -1, &n, DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS);
+    RECT n = { S(24), S(SH_ - 88), rc.right - S(24), S(SH_ - 52) }; SelectObject(dc, s); SetTextColor(dc, g_t.dim); DrawTextW(dc, T(L"Shift + klawisz Windows albo Shift + kliknięcie Start otwiera menu systemowe. Program wyłączysz ikoną przy zegarze.", L"Shift + Windows key or Shift + clicking Start opens the system menu. Exit from the icon near the clock."), -1, &n, DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS);
     { // pasek rodziny
         int t = S(SH_ - 48); fill(dc, { 0, t, rc.right, t + 1 }, g_t.line); bool has = !g_ad.ad.id.empty(); ws ti = has ? g_ad.ad.title[g_lang] : L"Paker by Paker", tx = has ? g_ad.ad.text[g_lang] : T(L"spakuje wszystko", L"packs everything"), see = T(L"Zobacz", L"View");
         int wi = g_ad.pic ? S(32) + S(10) : 0, wt = textW(dc, ti, sb), wx = textW(dc, tx, f), ws2 = textW(dc, see, sb) + S(26), room = S(SW_) - S(24) - wi - wt - ws2 - S(20); wx = max(0, min(wx, room)); int x = (S(SW_) - (wi + wt + S(10) + wx + S(10) + ws2)) / 2, cy = t + S(24); x = max(x, S(8));
         if (g_ad.pic) { Gdiplus::Graphics g(dc); g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic); g.DrawImage(g_ad.pic, x, cy - S(16), S(32), S(32)); x += wi; }
         text(dc, ti, { x, t, x + wt + 2, t + S(48) }, g_t.text, sb); x += wt + S(10); text(dc, tx, { x, t, x + wx + 1, t + S(48) }, g_t.dim, f); x += wx + S(10);
-        RECT e = { x, cy - S(13), x + ws2, cy + S(13) }; rr(dc, e, S(13), g_foc == (int)g_ctl.size() - 1 ? g_t.text : RGB(240, 138, 36)); InflateRect(&e, -max(1, S(1.5)), -max(1, S(1.5))); rr(dc, e, S(12), g_t.bg); text(dc, see, e, g_t.text, sb, DT_CENTER);
+        RECT e = { x, cy - S(13), x + ws2, cy + S(13) }; rr(dc, e, S(13), g_foc == (int)g_ctl.size() - 1 ? g_t.text : RGB(242, 101, 34)); InflateRect(&e, -max(1, S(1.5)), -max(1, S(1.5))); rr(dc, e, S(12), g_t.bg); text(dc, see, e, g_t.text, sb, DT_CENTER);
     }
     SelectObject(dc, GetStockObject(SYSTEM_FONT)); for (HFONT x : { f,b,s,sb }) DeleteObject(x); g_k = k;
 }
@@ -780,7 +837,8 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_CATALOG: { auto* p = (std::shared_ptr<Catalog>*)l; if (g_classic || g_popup) { SetTimer(h, 1, 300, 0); static std::shared_ptr<Catalog> hold; hold = *p; delete p; SetPropW(h, L"cat", (HANDLE)&hold); return 0; }
         g_cat = *p; delete p; g_scanning = false;
         if (g_s.first && !g_cat->apps.empty()) { g_s.first = false; const wchar_t* d[] = { L"file explorer", L"explorer.lnk", L"microsoft edge", L"windowsnotepad", L"windowscalculator" }; for (auto x : d) for (auto& a : g_cat->apps) if (lower(a.path).find(x) != ws::npos && std::find(g_s.pins.begin(), g_s.pins.end(), a.key) == g_s.pins.end()) { g_s.pins.push_back(a.key); break; } saveCfg(); }
-        for (auto& k : g_s.pins) { auto i = g_cat->byKey.find(k); if (i != g_cat->byKey.end()) { getIcon(iconPath(g_cat->apps[i->second]), S(20)); if (g_s.big) getIcon(iconPath(g_cat->apps[i->second]), S(32)); } } // ikony gotowe przed pierwszym otwarciem
+        for (auto& k : g_s.pins) { auto i = g_cat->byKey.find(k); if (i != g_cat->byKey.end()) { getIcon(iconPath(g_cat->apps[i->second]), S(20)); if (g_s.big) getIcon(iconPath(g_cat->apps[i->second]), S(28)); } } // ikony gotowe przed pierwszym otwarciem
+        for (auto& q : PLACES) getIcon(q.icon ? q.icon : q.cmd, S(20));
         getIcon(known(FOLDERID_Windows), S(20)); for (auto& a : g_cat->apps) getIcon(iconPath(a), S(20));
         if (IsWindowVisible(g_menu)) rebuild(true); return 0; }
     case WM_TIMER: if (w >= 10) { KillTimer(h, w); PostMessageW(h, WM_REMOTE, w - 10, 0); return 0; } if (!g_classic && !g_popup) { KillTimer(h, 1); auto* s = (std::shared_ptr<Catalog>*)GetPropW(h, L"cat"); if (s && *s) { auto* p = new std::shared_ptr<Catalog>(*s); s->reset(); SendMessageW(h, WM_CATALOG, 0, (LPARAM)p); } } return 0;
@@ -800,6 +858,8 @@ static int selftest(const ws& out) {
     t("score: poczatek > srodek", score(L"word", L"wo") > score(L"microsoft word", L"wo")); t("score: slowo > fragment", score(L"microsoft word", L"wo") > score(L"clockwork", L"wo")); t("score: inicjaly", score(L"visual studio code", L"vsc") > 0);
     t("score: kilka slow", score(L"microsoft visual studio", L"studio micro") > 0); t("score: brak", score(L"paint", L"xyz") == 0); t("score: puste", score(L"paint", L"") == 0); t("rot13", rot13(L"Abgrcnq.yax") == L"Notepad.lnk"); t("urlEnc", urlEnc(L"a b&ł") == L"a%20b%26%C5%82"); t("uprawnienie do zamykania systemu", shutPriv()); t("utf8", u16(u8(L"Książka")) == L"Książka");
     CoInitializeEx(0, COINIT_APARTMENTTHREADED); wchar_t me[MAX_PATH]; GetModuleFileNameW(0, me, MAX_PATH); for (int z : { 20, 32 }) { HBITMAP b = loadIcon(me, z); t("ikona programu", b && bmpKind(b) == 2); }
+    for (auto& q : PLACES) { HBITMAP b = loadIcon(q.icon ? q.icon : q.cmd, 20); t(("ikona: " + u8(q.en)).c_str(), b && bmpKind(b) == 2); }
+    { auto c = scan(); int bad2 = 0, n = 0; for (auto& a : c->apps) { HBITMAP b = loadIcon(iconPath(a), 28); n++; if (!b || bmpKind(b) != 2) bad2++; if (b) DeleteObject(b); } t(("ikony programow: " + std::to_string(n) + ", bez ikony: " + std::to_string(bad2)).c_str(), bad2 == 0); }
     { bool all = true; for (g_lang = 2; g_lang < NLANG; g_lang++) for (auto& x : TR) if (!*T(L"", x.en)) all = false; t("tlumaczenia", all); g_lang = 2; t("niemiecki", ws(T(L"Wstecz", L"Back")) == L"Zurück"); g_lang = L_EN; }
     { auto v = parseAds("{\"n\":1,\"banners\":[{\"id\":\"start-menu\",\"titles\":{\"en\":\"x\"},\"text\":{\"en\":\"y\"}},{\"id\":\"qr\",\"platforms\":[\"windows\"],\"titles\":{\"en\":\"Q\",\"pl\":\"\\u0141\"},\"text\":{\"en\":\"t\"},\"icon\":\"https://pakersoft.com/img/a.png\"},{\"id\":\"a/../b\",\"titles\":{\"en\":\"z\"},\"text\":{}},{\"id\":\"ios\",\"platforms\":[\"linux\"],\"titles\":{\"en\":\"z\"},\"text\":{\"en\":\"z\"},\"icon\":\"http://zly.pl/a.png\"}]}"); t("pasek: filtr i jezyki", v.size() == 1 && v[0].id == "qr" && v[0].title[0] == L"Ł" && v[0].title[2] == L"Q" && v[0].icon == "img/a.png"); t("pasek: uszkodzone dane", parseAds("{\"banners\":[{\"id\":\"q").empty() && parseAds("").empty() && parseAds("[[[[[[[[[[[[[[[[[[").empty()); }
     HANDLE h = CreateFileW(out.c_str(), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0); DWORD w; WriteFile(h, o.data(), (DWORD)o.size(), &w, 0); CloseHandle(h); return bad;
@@ -814,7 +874,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     CoInitializeEx(0, COINIT_APARTMENTTHREADED); Gdiplus::GdiplusStartupInput gi; ULONG_PTR gt; Gdiplus::GdiplusStartup(&gt, &gi, 0); INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_STANDARD_CLASSES }; InitCommonControlsEx(&ic); loadCfg(); if (force) g_s.lang = force; setLang(); bool first = g_s.first; setScale(GetDpiForSystem()); setTheme();
     WNDCLASSEXW c = { sizeof c }; c.hInstance = hi; c.hCursor = LoadCursor(0, IDC_ARROW); c.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); c.lpfnWndProc = mainProc; c.lpszClassName = L"PakerMenuMain"; RegisterClassExW(&c); c.lpfnWndProc = setProc; c.lpszClassName = L"PakerMenuSet"; RegisterClassExW(&c); c.lpfnWndProc = menuProc; c.lpszClassName = L"PakerMenuWnd"; c.style = CS_DROPSHADOW; RegisterClassExW(&c);
     g_tbCreated = RegisterWindowMessageW(L"TaskbarCreated"); g_bev = CreateEventW(0, 0, 0, 0);
-    g_main = CreateWindowExW(WS_EX_TOOLWINDOW, L"PakerMenuMain", APPNAME, WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); g_menu = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"PakerMenuWnd", APPNAME, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 10, 10, 0, 0, hi, 0);
+    g_main = CreateWindowExW(WS_EX_TOOLWINDOW, L"PakerMenuMain", APPNAME, WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); g_menu = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, L"PakerMenuWnd", APPNAME, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 10, 10, 0, 0, hi, 0);
     g_edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, g_menu, (HMENU)1, hi, 0); SendMessageW(g_edit, EM_SETLIMITTEXT, 200, 0); SetWindowSubclass(g_edit, editProc, 1, 0);
     tray(NIM_ADD); std::thread(iconWorker).detach(); std::thread(barWorker).detach(); std::thread(hookThread).detach(); startScan(); if (set || (first && !bg)) openSettings();
     MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); } saveCfg(); if (g_hk) UnhookWindowsHookEx(g_hk); if (g_hm) UnhookWindowsHookEx(g_hm);
