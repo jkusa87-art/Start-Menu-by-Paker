@@ -33,6 +33,7 @@ Start-Process $Setup '/S' -Wait
 Check 'pliki' (Test-Path $exe); Check 'rejestr' ((Get-ItemProperty $key).DisplayVersion -eq $v); Check 'skrot' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Menu Start by Paker.lnk")
 $p = Start-Process $exe "/selftest `"$PWD\$Out\selftest.txt`"" -PassThru -Wait; Check 'testy wewnetrzne' ($p.ExitCode -eq 0); Get-Content "$Out\selftest.txt"
 
+$p = Start-Process $exe '/lang=pl /powertest' -PassThru; Start-Sleep 3; Shot '16-komunikat-zasilania'; Check "komunikat zasilania ($([U]::Front()))" ([U]::FindWindow('#32770', 'Menu Start by Paker') -ne [IntPtr]::Zero -and -not $p.HasExited); $p.CloseMainWindow() | Out-Null; Check 'komunikat zamkniety' ($p.WaitForExit(5000)); if (-not $p.HasExited) { $p | Stop-Process }
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Process $exe '/lang=pl'; Start-Sleep 8; Shot '02-ustawienia'
 Check 'okno ustawien' ([U]::FindWindow('PakerMenuSet', [NullString]::Value) -ne [IntPtr]::Zero)

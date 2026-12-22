@@ -38,7 +38,7 @@ using std::min; using std::max;
 #include <unordered_map>
 #include <cstdio>
 typedef std::wstring ws;
-#define VER L"0.4.0"
+#define VER L"0.4.1"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -304,14 +304,28 @@ static bool shutPriv() {
     BOOL ok = AdjustTokenPrivileges(t, 0, &p, 0, 0, 0) && GetLastError() == 0; CloseHandle(t); return ok;
 }
 enum { P_OFF = 1, P_RESTART, P_SLEEP, P_HIB, P_LOCK, P_LOGOFF };
+static ws powerName(int a) { // tresc komunikatu, gdy Windows odmowi
+    const wchar_t* n = a == P_OFF ? T(L"Zamknij system", L"Shut down") : a == P_RESTART ? T(L"Uruchom ponownie", L"Restart") : a == P_SLEEP ? T(L"Uśpij", L"Sleep") : a == P_HIB ? T(L"Hibernuj", L"Hibernate") : a == P_LOCK ? T(L"Zablokuj", L"Lock") : T(L"Wyloguj się", L"Sign out");
+    return ws(T(L"Windows nie wykonał polecenia", L"Windows did not carry out the command")) + L": " + n;
+}
+static ws powerFail(const ws& r, DWORD e) { // bez T(), bo dziala tez poza glownym watkiem
+    if (!e) return r;
+    wchar_t b[512] = {}; DWORD k = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, 0, e, 0, b, 512, 0); while (k && b[k - 1] <= L' ') b[--k] = 0;
+    return r + L"\n\n" + b + (k ? L" (" : L"(") + std::to_wstring(e) + L")";
+}
+static void powerBox(const ws& t, const ws& title) { MessageBoxW(0, t.c_str(), title.c_str(), MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST); }
 static void power(int a) {
-    const DWORD why = SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED;
-    if (a == P_LOCK) { LockWorkStation(); return; }
-    if (a == P_LOGOFF) { ExitWindowsEx(EWX_LOGOFF, why); return; }
-    shutPriv();
-    if (a == P_OFF) ExitWindowsEx(EWX_POWEROFF | 0x00400000 /*EWX_HYBRID_SHUTDOWN*/, why);
-    if (a == P_RESTART) ExitWindowsEx(EWX_REBOOT, why);
-    if (a == P_SLEEP || a == P_HIB) std::thread([a] { SetSuspendState(a == P_HIB, FALSE, FALSE); }).detach();
+    const DWORD why = SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED; BOOL ok = TRUE; ws title = APPNAME, name = powerName(a);
+    if (a == P_OFF || a == P_RESTART || a == P_SLEEP || a == P_HIB) shutPriv();
+    if (a == P_SLEEP || a == P_HIB) { // wraca dopiero po wybudzeniu
+        std::thread([=] { if (!SetSuspendState(a == P_HIB, FALSE, FALSE)) { DWORD e = GetLastError(); powerBox(powerFail(name, e), title); } }).detach(); return;
+    }
+    SetLastError(0);
+    if (a == P_LOCK) ok = LockWorkStation();
+    if (a == P_LOGOFF) ok = ExitWindowsEx(EWX_LOGOFF, why);
+    if (a == P_OFF) ok = ExitWindowsEx(EWX_POWEROFF | 0x00400000 /*EWX_HYBRID_SHUTDOWN*/, why);
+    if (a == P_RESTART) ok = ExitWindowsEx(EWX_REBOOT, why);
+    if (!ok) { ws t = powerFail(name, GetLastError()); std::thread([=] { powerBox(t, title); }).detach(); }
 }
 
 // ---------- prawa kolumna i ustawienia systemu ----------
@@ -856,7 +870,7 @@ static int selftest(const ws& out) {
     std::string o; int bad = 0; auto t = [&](const char* n, bool ok) { o += ok ? "OK   " : "BLAD "; o += n; o += "\r\n"; bad += !ok; };
     t("fold: polskie znaki", fold(L"Zażółć Gęślą JAŹŃ") == L"zazolc gesla jazn"); t("score: calosc > poczatek", score(L"paint", L"paint") > score(L"paint 3d", L"paint"));
     t("score: poczatek > srodek", score(L"word", L"wo") > score(L"microsoft word", L"wo")); t("score: slowo > fragment", score(L"microsoft word", L"wo") > score(L"clockwork", L"wo")); t("score: inicjaly", score(L"visual studio code", L"vsc") > 0);
-    t("score: kilka slow", score(L"microsoft visual studio", L"studio micro") > 0); t("score: brak", score(L"paint", L"xyz") == 0); t("score: puste", score(L"paint", L"") == 0); t("rot13", rot13(L"Abgrcnq.yax") == L"Notepad.lnk"); t("urlEnc", urlEnc(L"a b&ł") == L"a%20b%26%C5%82"); t("uprawnienie do zamykania systemu", shutPriv()); t("utf8", u16(u8(L"Książka")) == L"Książka");
+    t("score: kilka slow", score(L"microsoft visual studio", L"studio micro") > 0); t("score: brak", score(L"paint", L"xyz") == 0); t("score: puste", score(L"paint", L"") == 0); t("rot13", rot13(L"Abgrcnq.yax") == L"Notepad.lnk"); t("urlEnc", urlEnc(L"a b&ł") == L"a%20b%26%C5%82"); t("uprawnienie do zamykania systemu", shutPriv()); { ws m = powerFail(powerName(P_SLEEP), ERROR_NOT_SUPPORTED); t("komunikat o bledzie zasilania", m.find(T(L"Uśpij", L"Sleep")) != ws::npos && m.find(L"(50)") != ws::npos && m.find(L"\n\n(") == ws::npos && powerFail(L"x", 0) == L"x"); } t("utf8", u16(u8(L"Książka")) == L"Książka");
     CoInitializeEx(0, COINIT_APARTMENTTHREADED); wchar_t me[MAX_PATH]; GetModuleFileNameW(0, me, MAX_PATH); for (int z : { 20, 32 }) { HBITMAP b = loadIcon(me, z); t("ikona programu", b && bmpKind(b) == 2); }
     for (auto& q : PLACES) { HBITMAP b = loadIcon(q.icon ? q.icon : q.cmd, 20); t(("ikona: " + u8(q.en)).c_str(), b && bmpKind(b) == 2); }
     { auto c = scan(); int bad2 = 0, n = 0; for (auto& a : c->apps) { HBITMAP b = loadIcon(iconPath(a), 28); n++; if (!b || bmpKind(b) != 2) bad2++; if (b) DeleteObject(b); } t(("ikony programow: " + std::to_string(n) + ", bez ikony: " + std::to_string(bad2)).c_str(), bad2 == 0); }
@@ -865,8 +879,9 @@ static int selftest(const ws& out) {
     HANDLE h = CreateFileW(out.c_str(), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0); DWORD w; WriteFile(h, o.data(), (DWORD)o.size(), &w, 0); CloseHandle(h); return bad;
 }
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
-    g_inst = hi; int ac; LPWSTR* av = CommandLineToArgvW(GetCommandLineW(), &ac); bool bg = false, set = false, ex = false; int force = 0;
-    for (int i = 1; i < ac; i++) { ws a = lower(av[i]); if (a == L"/background") bg = true; if (a == L"/settings") set = true; if (a == L"/exit") ex = true; if (a.compare(0, 6, L"/lang=") == 0) for (int j = 0; j < NLANG; j++) if (u8(a.substr(6)) == LCODE[j]) force = j + 1; if (a == L"/selftest" && i + 1 < ac) return selftest(av[i + 1]); }
+    g_inst = hi; int ac; LPWSTR* av = CommandLineToArgvW(GetCommandLineW(), &ac); bool bg = false, set = false, ex = false, box = false; int force = 0;
+    for (int i = 1; i < ac; i++) { ws a = lower(av[i]); if (a == L"/powertest") box = true; if (a == L"/background") bg = true; if (a == L"/settings") set = true; if (a == L"/exit") ex = true; if (a.compare(0, 6, L"/lang=") == 0) for (int j = 0; j < NLANG; j++) if (u8(a.substr(6)) == LCODE[j]) force = j + 1; if (a == L"/selftest" && i + 1 < ac) return selftest(av[i + 1]); }
+    if (box) { loadCfg(); if (force) g_s.lang = force; setLang(); powerBox(powerFail(powerName(P_SLEEP), ERROR_NOT_SUPPORTED), APPNAME); return 0; } // sam komunikat, bez usypiania
     HANDLE mx = CreateMutexW(0, TRUE, L"Local\\PakerMenuStart"); if (GetLastError() == ERROR_ALREADY_EXISTS) { HWND o = FindWindowW(L"PakerMenuMain", 0); if (o) { AllowSetForegroundWindow(ASFW_ANY); PostMessageW(o, WM_REMOTE, set ? 1 : ex ? 2 : 0, 0); return 0; }
         if (ex) return 0;
         DWORD wr = WaitForSingleObject(mx, 8000); if (wr != WAIT_OBJECT_0 && wr != WAIT_ABANDONED) return 0; } // poprzednia kopia wlasnie sie zamyka
