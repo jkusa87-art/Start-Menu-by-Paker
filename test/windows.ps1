@@ -11,6 +11,11 @@ public static class U {
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [StructLayout(LayoutKind.Sequential)] public struct RC { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RC r);
+  public static int[] Rect(IntPtr h) { RC r; GetWindowRect(h, out r); return new int[] { r.L, r.T, r.R, r.B }; }
+  public static void Drag(int x, int y, int x2, int y2) { SetCursorPos(x, y); System.Threading.Thread.Sleep(200); mouse_event(2,0,0,0,UIntPtr.Zero); for (int i = 1; i <= 10; i++) { System.Threading.Thread.Sleep(40); SetCursorPos(x + (x2 - x) * i / 10, y + (y2 - y) * i / 10); } System.Threading.Thread.Sleep(100); mouse_event(4,0,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(300); }
+  public static void RClick(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(200); mouse_event(8,0,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(16,0,0,0,UIntPtr.Zero); }
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder b, int n);
   public static void Key(byte k) { uint e = k == 0x5B ? 1u : 0u; keybd_event(k,0,e,UIntPtr.Zero); System.Threading.Thread.Sleep(60); keybd_event(k,0,e|2,UIntPtr.Zero); }
@@ -31,6 +36,7 @@ Invoke-WebRequest 'https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/d
 Start-Process "$env:RUNNER_TEMP\stara.exe" '/S' -Wait; Check 'wersja 0.1.0 zainstalowana' ((Get-ItemProperty $key).DisplayVersion -eq '0.1.0')
 Start-Process $Setup '/S' -Wait
 Check 'pliki' (Test-Path $exe); Check 'rejestr' ((Get-ItemProperty $key).DisplayVersion -eq $v); Check 'skrot' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Menu Start by Paker.lnk")
+Set-Content "$env:TEMP\proba.txt" 'x'; Invoke-Item "$env:TEMP\proba.txt"; Start-Sleep 6; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 $p = Start-Process $exe "/selftest `"$PWD\$Out\selftest.txt`"" -PassThru -Wait; Check 'testy wewnetrzne' ($p.ExitCode -eq 0); Get-Content "$Out\selftest.txt"
 
 $p = Start-Process $exe '/lang=pl /powertest' -PassThru; Start-Sleep 3; Shot '16-komunikat-zasilania'; Check "komunikat zasilania ($([U]::Front()))" ([U]::FindWindow('#32770', 'Menu Start by Paker') -ne [IntPtr]::Zero -and -not $p.HasExited); $p.CloseMainWindow() | Out-Null; Check 'komunikat zamkniety' ($p.WaitForExit(5000)); if (-not $p.HasExited) { $p | Stop-Process }
@@ -62,6 +68,27 @@ Start-Process $exe '/exit' -Wait; Start-Sleep -Milliseconds 300; [IO.File]::Writ
 
 Start-Process $exe '/exit' -Wait; Start-Sleep 1; $o = Get-Content $data -Raw; [IO.File]::WriteAllText($data, ($o -replace 'theme=2', 'theme=1')); Start-Process $exe '/lang=pl /settings'; Start-Sleep 6; Shot '13-jasne-ustawienia'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; [U]::Key(0x5B); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait('{TAB}{DOWN}'); Start-Sleep 1; Shot '14-jasne-menu'; [U]::Key(0x5B); Start-Sleep 1; [U]::Key(0x5B); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('dru'); Start-Sleep 2; Shot '15-jasne-szukanie'; [U]::Key(0x5B); Start-Sleep 1
 Start-Process $exe '/exit' -Wait; Start-Sleep 1; & "$PSScriptRoot\skala.ps1" -Exe $exe -Out $Out
+# 0.5.0: przypiete foldery i pliki, przeciaganie, rozmiar, ostatnie pliki, nowe programy
+Start-Process $exe '/exit' -Wait; Start-Sleep 1
+$txt = "$env:USERPROFILE\Documents\Raport testowy.txt"; Set-Content $txt 'test'; Invoke-Item $txt; Start-Sleep 5; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+$pr = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"; New-Item -ItemType Directory -Force "$pr\Folder Testowy" | Out-Null
+$sh = New-Object -ComObject WScript.Shell; $k = $sh.CreateShortcut("$pr\Folder Testowy\Program Testowy.lnk"); $k.TargetPath = "$env:windir\System32\charmap.exe"; $k.Save()
+$k = $sh.CreateShortcut("$pr\Notatnik Testowy.lnk"); $k.TargetPath = "$env:windir\System32\notepad.exe"; $k.Save()
+$o = (Get-Content $data | Where-Object { $_ -notmatch '^pin=' }) + 'pin=file:C:\Windows\win.ini', 'pin=dir:\folder testowy', 'pin=file:C:\Windows\Web'; [IO.File]::WriteAllText($data, ($o -join "`n") + "`n")
+function Pins { ((Get-Content $data | Where-Object { $_ -match '^pin=' }) -replace '^pin=', '') -join '|' }
+Start-Process $exe '/lang=pl /background'; Start-Sleep 6; [U]::Key(0x5B); Start-Sleep 2; Shot '30-przypiete'
+$h = [U]::FindWindow('PakerMenuWnd', [NullString]::Value); $q = [U]::Rect($h)
+[U]::Drag($q[0] + 120, $q[1] + 37, $q[0] + 120, $q[1] + 121); Shot '31-po-przeciagnieciu'; Check "przeciaganie zmienia kolejnosc ($(Pins))" ((Pins) -eq 'dir:\folder testowy|file:C:\Windows\Web|file:C:\Windows\win.ini'); Check 'przeciaganie nie zamyka menu' (Menu)
+[U]::SetCursorPos($q[0] + 120, $q[1] + 37) | Out-Null; Start-Sleep -Milliseconds 300; [U]::Click(); Start-Sleep 1; Shot '32-rozwiniety-folder'; Check 'folder rozwija sie w menu' (Menu)
+[U]::Drag($q[2] - 3, $q[1] + 300, $q[2] + 77, $q[1] + 300); $z = [U]::Rect($h); Shot '33-szersze'; Check "zmiana szerokosci ($($z[2] - $z[0]))" ([math]::Abs(($z[2] - $z[0]) - ($q[2] - $q[0]) - 80) -le 5)
+[U]::Key(0x5B); Start-Sleep 1; [U]::Key(0x5B); Start-Sleep 2; $z2 = [U]::Rect($h); Check 'rozmiar zapamietany' (($z2[2] - $z2[0]) -eq ($z[2] - $z[0]))
+[System.Windows.Forms.SendKeys]::SendWait('raport'); Start-Sleep 2; Shot '34-szukanie-pliku'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+[System.Windows.Forms.SendKeys]::SendWait('{TAB}{DOWN}{DOWN}{DOWN}{DOWN}{DOWN}{DOWN}{ENTER}'); Start-Sleep 2; Shot '35-ostatnie-pliki'; Check 'lista ostatnich plikow otwarta' ([U]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero); [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+[U]::Key(0x5B); Start-Sleep 1; if (-not (Menu)) { [U]::Key(0x5B); Start-Sleep 1 }; [System.Windows.Forms.SendKeys]::SendWait('notatnik testowy'); Start-Sleep 2; [U]::Key(0x5D); Start-Sleep 2; Shot '36-pliki-programu'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; [U]::Key(0x5B); Start-Sleep 1; if (Menu) { [U]::Key(0x5B); Start-Sleep 1 }
+[U]::Key(0x5B); Start-Sleep 1; $z = [U]::Rect($h); [U]::RClick($z[0] + 150, $z[1] + 400); Start-Sleep 1; Shot '37-dodaj-wlasne'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+Start-Process $exe '/exit' -Wait; Start-Sleep 1; $o = (Get-Content $data -Raw) -replace 'allfirst=0', 'allfirst=1' -replace 'size=2', 'size=1' -replace 'power=1', 'power=3'; [IO.File]::WriteAllText($data, $o); Start-Process $exe '/lang=pl /background'; Start-Sleep 6; [U]::Key(0x5B); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{RIGHT}'); Start-Sleep 1; Shot '38-pelna-lista'; [U]::Key(0x5B); Start-Sleep 1; Start-Process $exe '/settings'; Start-Sleep 3; Shot '39-ustawienia-nowe'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+Start-Process $exe '/exit' -Wait; Start-Sleep 1; $o = (Get-Content $data -Raw) -replace 'style=0', 'style=1'; [IO.File]::WriteAllText($data, $o); Start-Process $exe '/lang=pl /background'; Start-Sleep 6; [U]::Key(0x5B); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{DOWN}'); Start-Sleep 1; Shot '40-klasyczne-przypiete'; [U]::Key(0x5B); Start-Sleep 1
+Start-Process $exe '/exit' -Wait; Start-Sleep 1; [IO.File]::WriteAllText($data, ($o -replace 'style=1', 'style=0' -replace 'size=1', 'size=0' -replace 'allfirst=1', 'allfirst=0' -replace 'power=3', 'power=1')); Remove-Item -Recurse "$pr\Folder Testowy", "$pr\Notatnik Testowy.lnk"
 foreach ($l in 'de', 'fr', 'uk', 'zh', 'tr') { Start-Process $exe '/exit' -Wait; Start-Sleep 1; Start-Process $exe "/lang=$l /settings"; Start-Sleep 5; Shot "11-$l-ustawienia"; [U]::Key(0x5B); Start-Sleep 2; Shot "12-$l-menu"; [U]::Key(0x5B); Start-Sleep 1 }
 Check 'jezyk zapamietany' ((Get-Content $data -Raw) -match 'lang=13')
 Start-Process $Setup '/S' -Wait; Start-Sleep 5; Check 'aktualizacja zachowuje dane' ((Test-Path $exe) -and (Test-Path $data)); Check 'po aktualizacji menu znow dziala' ($null -ne (Get-Process MenuStart -ErrorAction SilentlyContinue))
