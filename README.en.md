@@ -59,7 +59,6 @@ Something not working or missing? **[Write or record a voice message](https://pa
 
 ---
 
-![Menu Start by Paker](art/baner.png)
 
 A classic Start menu for Windows 11. Free, no account; the menu works offline.
 

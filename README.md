@@ -59,7 +59,6 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 
 ---
 
-![Menu Start by Paker](art/baner.png)
 
 Klasyczne menu Start dla Windows 11. Darmowy program, bez konta; menu działa bez internetu.
 

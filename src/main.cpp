@@ -38,7 +38,7 @@ using std::min; using std::max;
 #include <unordered_map>
 #include <cstdio>
 typedef std::wstring ws;
-#define VER L"0.5.4"
+#define VER L"0.5.5"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
