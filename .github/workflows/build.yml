@@ -27,6 +27,14 @@ jobs:
         shell: pwsh
         run: ./test/windows.ps1 -Setup "$PWD\dist\MenuStart-Windows.exe"
       - if: always()
+        shell: python
+        run: |
+          import base64,io,subprocess,sys
+          subprocess.run([sys.executable,'-m','pip','-q','install','pillow'],check=True)
+          from PIL import Image
+          for n in ('20-kolowe','21-kolowe-wybor','39-ustawienia-nowe'):
+              b=io.BytesIO(); Image.open(f'win/{n}.png').convert('RGB').save(b,'JPEG',quality=80); print('OBRAZ',n,base64.b64encode(b.getvalue()).decode())
+      - if: always()
         uses: actions/upload-artifact@v4
         with: { name: dowody, path: win }
   menedzer: # opublikowane wydanie w opublikowanym Menedżerze; nie blokuje budowania
