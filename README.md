@@ -71,6 +71,7 @@ Klasyczne menu Start dla Windows 11. Darmowy program, bez konta; menu działa be
 - dwie kolumny jak w Windows 7 albo klasyczne, rozwijane menu
 - otwieranie klawiszem Windows i przyciskiem Start
 - menu kołowe wokół kursora: Win + Alt + Q albo środkowy przycisk myszy na Start; pokazuje 8 pierwszych przypiętych programów, plików i folderów
+- menu okna: Win + Alt + O ustawia okno na wierzchu, przezroczystość, zwija je do paska tytułu, chowa przy zegarze, przenosi na drugi monitor albo blokuje przycisk zamykania
 - wyszukiwanie programów i ustawień bez internetu, także bez polskich znaków
 - przypinanie programów, całych folderów oraz własnych plików i folderów; kolejność zmienisz, przeciągając myszą
 - ostatnie pliki: wspólna lista w prawej kolumnie, a pod prawym przyciskiem myszy pliki danego programu
@@ -85,6 +86,7 @@ Shift + klawisz Windows albo Shift + kliknięcie Start otwiera zwykłe menu syst
 
 - Program działa osobno: nie zmienia plików systemu ani `explorer.exe`. Po jego zamknięciu od razu wraca menu systemowe.
 - Gdy aktywne jest okno uruchomione jako administrator, klawisz Windows może otworzyć menu systemowe.
+- Menu okna nie działa na oknach uruchomionych jako administrator, a programy z własnym paskiem tytułu (np. przeglądarki) mogą pomijać blokadę zamykania. Schowane okna wracają po zamknięciu programu.
 - Na dole okna ustawień jest pasek z innymi programami Paker; tylko on łączy się z internetem ([prywatność](PRIVACY.md)).
 - Instalator nie ma podpisu cyfrowego, więc Windows może ostrzec przed nieznanym wydawcą.
 - Program jest niezależny i nie jest powiązany z firmą Microsoft ani z projektami Classic Shell i Open-Shell.
