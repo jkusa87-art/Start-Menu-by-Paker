@@ -69,6 +69,7 @@ A classic Start menu for Windows 11. Free, no account; the menu works offline.
 - two columns as in Windows 7, or a classic cascading menu
 - opens with the Windows key and the Start button
 - radial menu around the cursor: Win + Alt + Q or a middle click on Start; it shows the first 8 pinned programs, files and folders
+- window menu: Win + Alt + O keeps a window on top, makes it transparent, rolls it up to its title bar, hides it next to the clock, moves it to the other monitor or locks its close button; it does not work on windows running as administrator, and programs that draw their own title bar (such as browsers) may ignore the close lock
 - offline search for programs and settings
 - pinned programs, whole program folders and your own files and folders; drag to reorder
 - recent files: one list in the right column, and per program when you right-click it
