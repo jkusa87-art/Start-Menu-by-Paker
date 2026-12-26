@@ -1,5 +1,5 @@
-## 0.7.0 (wersja testowa)
+## 0.8.0 (wersja testowa)
 
-Nowe: menu okna. Win + Alt + O działa na oknie, z którego właśnie korzystasz: zawsze na wierzchu, przezroczystość, zwijanie do paska tytułu, chowanie przy zegarze, przenoszenie na drugi monitor i blokada przycisku zamykania. To samo otwiera prawy przycisk myszy w menu kołowym. Schowane okna wracają po zamknięciu programu. Nie działa na oknach programów uruchomionych jako administrator, a programy z własnym paskiem tytułu (np. przeglądarki) mogą pomijać blokadę zamykania. Wyłączysz je w Ustawieniach programu.
+Nowe: kapsuła, czyli mały pasek z zegarem, minutnikiem, baterią i głośnością. Włączysz ją w Ustawieniach programu („Kapsuła na ekranie”), na początku jest wyłączona. Kliknięcie minutnika pokazuje listę czasów, kółko myszy zmienia głośność, a kliknięcie głośnika ją wycisza. Kapsułę przesuwa się myszą w dowolne miejsce; znika przy filmach i grach na pełnym ekranie.
 
-New (test version): window menu. Win + Alt + O acts on the window you are using: always on top, transparency, roll up to the title bar, hide near the clock, move to the other monitor and block the close button. A right-click in the radial menu opens it too. Hidden windows return when the program closes. It does not work on windows running as administrator, and programs that draw their own title bar (such as browsers) may ignore the close button block. You can turn it off in Program settings.
+New (test version): the capsule, a small bar with a clock, timer, battery and volume. Turn it on in Program settings (“Capsule on screen”); it is off by default. Click the timer for a list of times, use the mouse wheel to change the volume and click the speaker to mute. Drag the capsule anywhere; it hides during full-screen videos and games.

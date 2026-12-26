@@ -26,6 +26,8 @@ public static class U {
   [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int i, uint m, uint k);
   [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int i);
   public static bool Free(uint k) { bool b = RegisterHotKey(IntPtr.Zero, 77, 9, k); if (b) UnregisterHotKey(IntPtr.Zero, 77); return b; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, System.Text.StringBuilder s, int n);
+  public static string Title(IntPtr h) { var s = new System.Text.StringBuilder(200); GetWindowTextW(h, s, 200); return s.ToString(); }
   public static int Alpha(IntPtr h) { uint k, f; byte a; return GetLayeredWindowAttributes(h, out k, out a, out f) ? a : -1; }
   public static string Front() { var b = new StringBuilder(200); GetClassName(GetForegroundWindow(), b, 200); return b.ToString(); }
 }
@@ -102,6 +104,16 @@ Pick '{DOWN}{DOWN}{DOWN}{DOWN}{ENTER}'; Check 'schowane przy zegarze' (-not [U]:
 Focus; Pick '{DOWN}{DOWN}{DOWN}{DOWN}{ENTER}'; Check 'schowane drugi raz' (-not [U]::IsWindowVisible($o)); Start-Process $exe '/exit' -Wait; Start-Sleep 2; Check 'zakonczenie programu oddaje okno' ([U]::IsWindowVisible($o))
 Start-Process $exe '/lang=pl /background'; Start-Sleep 6; Focus; Pick '{DOWN}{DOWN}{DOWN}{DOWN}{ENTER}'; Check 'schowane trzeci raz' (-not [U]::IsWindowVisible($o)); Get-Process MenuStart | Stop-Process -Force; Start-Sleep 1; Check 'po awarii jeszcze schowane' (-not [U]::IsWindowVisible($o)); Start-Process $exe '/lang=pl /background'; Start-Sleep 5; Check 'po awarii okno wraca' ([U]::IsWindowVisible($o))
 Stop-Process $form -Force -ErrorAction SilentlyContinue
+# 0.8.0: kapsula z zegarem i minutnikiem
+Start-Process $exe '/exit' -Wait; Start-Sleep 1; $o = [IO.File]::ReadAllText($data); [IO.File]::WriteAllText($data, ($o -replace 'capsule=0', 'capsule=1')); Start-Process $exe '/lang=pl /background'; Start-Sleep 6
+$c = [U]::FindWindow('PakerMenuCap', [NullString]::Value); function CapText { [U]::Title($c) }; function Cap { [U]::IsWindowVisible($c) }
+$q = [U]::Rect($c); Check "kapsula widoczna u gory ($($q -join ',')) [$(CapText)]" ((Cap) -and $q[1] -eq 0 -and $q[2] -gt $q[0] + 100); Shot '26-kapsula'
+$x = $q[2] - 24; $volume = (CapText) -match '%'; if ($volume) { $x = $q[0] + 175 }; [U]::SetCursorPos($x, $q[1] + 18) | Out-Null; Start-Sleep -Milliseconds 400; [U]::Click(); Start-Sleep 1; Shot '27-minutnik-menu'; Check 'menu minutnika' ([U]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero)
+[System.Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}'); Start-Sleep 3; Check "minutnik odlicza [$(CapText)]" ((CapText) -match '0:5\d'); Shot '28-minutnik'
+$q = [U]::Rect($c); [U]::Drag($q[0] + 40, $q[1] + 18, $q[0] + 340, $q[1] + 318); Start-Sleep 1; $z = [U]::Rect($c); Check "przesuniecie kapsuly ($($z -join ','))" ([math]::Abs($z[1] - 300) -lt 8 -and $z[0] -gt $q[0] + 100)
+for ($i = 0; $i -lt 70 -and (CapText) -notmatch 'Koniec czasu'; $i++) { Start-Sleep 1 }; Check "koniec czasu [$(CapText)]" ((CapText) -match 'Koniec czasu'); Shot '29-koniec-czasu'
+$q = [U]::Rect($c); [U]::SetCursorPos($q[2] - 40, $q[1] + 18) | Out-Null; Start-Sleep -Milliseconds 400; [U]::Click(); Start-Sleep 1; Check 'klikniecie wylacza alarm' ((CapText) -notmatch 'Koniec czasu')
+$q = [U]::Rect($c); [U]::RClick($q[0] + 40, $q[1] + 18); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{DOWN}{ENTER}'); Start-Sleep 2; Check 'wylaczenie kapsuly' (-not (Cap)); Check 'kapsula: zapis ustawien' ([IO.File]::ReadAllText($data) -match 'capsule=0' -and [IO.File]::ReadAllText($data) -match 'capy=')
 # 0.5.0: przypiete foldery i pliki, przeciaganie, rozmiar, ostatnie pliki, nowe programy
 Start-Process $exe '/exit' -Wait; Start-Sleep 1
 $txt = "$env:USERPROFILE\Documents\Raport testowy.txt"; Set-Content $txt 'test'; Invoke-Item $txt; Start-Sleep 5; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force

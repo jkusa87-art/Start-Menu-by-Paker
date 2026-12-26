@@ -71,6 +71,7 @@ Klasyczne menu Start dla Windows 11. Darmowy program, bez konta; menu działa be
 - dwie kolumny jak w Windows 7 albo klasyczne, rozwijane menu
 - otwieranie klawiszem Windows i przyciskiem Start
 - menu kołowe wokół kursora: Win + Alt + Q albo środkowy przycisk myszy na Start; pokazuje 8 pierwszych przypiętych programów, plików i folderów
+- kapsuła (do włączenia w ustawieniach): mały pasek z zegarem, minutnikiem, baterią i głośnością, który przesuniesz w dowolne miejsce
 - menu okna: Win + Alt + O ustawia okno na wierzchu, przezroczystość, zwija je do paska tytułu, chowa przy zegarze, przenosi na drugi monitor albo blokuje przycisk zamykania
 - wyszukiwanie programów i ustawień bez internetu, także bez polskich znaków
 - przypinanie programów, całych folderów oraz własnych plików i folderów; kolejność zmienisz, przeciągając myszą
