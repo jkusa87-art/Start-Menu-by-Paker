@@ -23,6 +23,9 @@ public static class U {
   [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetLayeredWindowAttributes(IntPtr h, out uint k, out byte a, out uint f);
+  [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int i, uint m, uint k);
+  [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int i);
+  public static bool Free(uint k) { bool b = RegisterHotKey(IntPtr.Zero, 77, 9, k); if (b) UnregisterHotKey(IntPtr.Zero, 77); return b; }
   public static int Alpha(IntPtr h) { uint k, f; byte a; return GetLayeredWindowAttributes(h, out k, out a, out f) ? a : -1; }
   public static string Front() { var b = new StringBuilder(200); GetClassName(GetForegroundWindow(), b, 200); return b.ToString(); }
 }
@@ -48,7 +51,7 @@ $p = Start-Process $exe '/lang=pl /powertest' -PassThru; Start-Sleep 3; Shot '16
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Process $exe '/lang=pl'; Start-Sleep 8; Shot '02-ustawienia'
 Check 'okno ustawien' ([U]::FindWindow('PakerMenuSet', [NullString]::Value) -ne [IntPtr]::Zero)
-$h = [U]::FindWindow('PakerMenuSet', [NullString]::Value); $q = [U]::Rect($h); [U]::SetCursorPos($q[0] + ($q[2] - $q[0] - 550) / 2 + 467, $q[3] - ($q[2] - $q[0] - 550) / 2 - 78) | Out-Null; Start-Sleep -Milliseconds 300; [U]::Click(); Start-Sleep 1; Check 'OK zamyka ustawienia' ([U]::FindWindow('PakerMenuSet', [NullString]::Value) -eq [IntPtr]::Zero); Check 'program dziala dalej' ($null -ne (Get-Process MenuStart -ErrorAction SilentlyContinue))
+$h = [U]::FindWindow('PakerMenuSet', [NullString]::Value); $q = [U]::Rect($h); $sk = [math]::Min(1, ($q[2] - $q[0] - 16) / 550); [U]::SetCursorPos($q[0] + 8 + 467 * $sk, $q[3] - 8 - 78 * $sk) | Out-Null; Start-Sleep -Milliseconds 300; [U]::Click(); Start-Sleep 1; Check 'OK zamyka ustawienia' ([U]::FindWindow('PakerMenuSet', [NullString]::Value) -eq [IntPtr]::Zero); Check 'program dziala dalej' ($null -ne (Get-Process MenuStart -ErrorAction SilentlyContinue))
 Check 'pasek: lista pobrana' (Test-Path "$env:APPDATA\Paker\MenuStart\banners.json")
 [U]::Key(0x5B); Start-Sleep 2; Shot '03-klawisz-win'; Check 'klawisz Win otwiera' (Menu); Check "menu ma fokus ($([U]::Front()))" ([U]::Front() -eq 'PakerMenuWnd')
 [U]::Key(0x5B); Start-Sleep 1; Check 'klawisz Win zamyka' (-not (Menu)); Check "nie ma systemowego Start ($([U]::Front()))" ([U]::Front() -notlike '*CoreWindow*')
@@ -85,13 +88,13 @@ Start-Process $exe '/exit' -Wait; Start-Sleep 1; $ini = (Get-Content $data -Raw)
 [U]::SetCursorPos(5, 5) | Out-Null; Start-Process $exe '/radial' -Wait; Start-Sleep 1; $q = [U]::Rect([U]::FindWindow('PakerMenuRad', [NullString]::Value)); Check "przy krawedzi miesci sie na ekranie ($($q -join ','))" ((Rad) -and $q[0] -ge 0 -and $q[1] -ge 0); [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; Check 'Esc zamyka kolowe' (-not (Rad))
 Start-Process $exe '/exit' -Wait; Start-Sleep 1; [IO.File]::WriteAllText($data, ($ini -replace 'radial=1', 'radial=0')); Start-Process $exe '/lang=pl /background'; Start-Sleep 6; WinAltQ; Start-Sleep 1; Check 'wylaczone nie reaguje na skrot' (-not (Rad)); Start-Process $exe '/exit' -Wait; Start-Sleep 1; [IO.File]::WriteAllText($data, $ini)
 # 0.7.0: menu okna, na oknie innego programu
-Start-Process $exe '/exit' -Wait; Start-Sleep 1; [IO.File]::WriteAllText($data, $ini); Start-Process $exe '/lang=pl /background'; Start-Sleep 6
-$form = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object System.Windows.Forms.Form; `$f.Text = 'ProbaOkna'; `$f.StartPosition = 'Manual'; `$f.Location = New-Object System.Drawing.Point 200, 150; `$f.Size = New-Object System.Drawing.Size 500, 320; `$f.WindowState = 'Normal'; [void]`$f.ShowDialog()"
+Start-Process $exe '/exit' -Wait; Start-Sleep 1; Write-Host "wolne skroty Win+Alt: $(('QWOZEXSVCAJLNUY'.ToCharArray() | Where-Object { [U]::Free([uint32]$_) }) -join '')"; [IO.File]::WriteAllText($data, $ini); Start-Process $exe '/lang=pl /background'; Start-Sleep 6
+$form = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object System.Windows.Forms.Form; `$f.Text = 'ProbaOkna'; `$f.StartPosition = 'Manual'; `$f.Location = New-Object System.Drawing.Point 200, 150; `$f.Size = New-Object System.Drawing.Size 500, 320; `$f.WindowState = 'Normal'; [void]`$f.ShowDialog()"
 $o = [IntPtr]::Zero; for ($i = 0; $i -lt 30 -and $o -eq [IntPtr]::Zero; $i++) { Start-Sleep 1; $o = [U]::FindWindow([NullString]::Value, 'ProbaOkna') }; Check 'okno probne' ($o -ne [IntPtr]::Zero); Start-Sleep 1
 function Focus { $q = [U]::Rect($o); [U]::SetCursorPos($q[0] + 200, $q[1] + 15) | Out-Null; Start-Sleep -Milliseconds 300; [U]::Click(); Start-Sleep -Milliseconds 500 }
 function WinAltW { [U]::keybd_event(0x5B, 0, 1, [UIntPtr]::Zero); [U]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [U]::Key(0x57); [U]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero); [U]::keybd_event(0x5B, 0, 3, [UIntPtr]::Zero); Start-Sleep 1 }
 function Pick($k) { WinAltW; [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep 1 }
-if (-not [U]::IsWindowVisible($o)) { Write-Host 'okno probne niewidoczne' }; Focus; WinAltW; Shot '22-menu-okna'; Check 'Win+Alt+W otwiera menu okna' ([U]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero); [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}'); Start-Sleep 1
+if (-not [U]::IsWindowVisible($o)) { Write-Host 'okno probne niewidoczne' }; Focus; Write-Host "na wierzchu przed skrotem: $([U]::Front()) skrot zajety przez program: $(-not [U]::Free(0x57))"; WinAltW; Shot '22-menu-okna'; Check 'Win+Alt+W otwiera menu okna' ([U]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero); [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}'); Start-Sleep 1
 Check 'okno na wierzchu' (([U]::GetWindowLong($o, -20) -band 8) -ne 0); Pick '{DOWN}{DOWN}{RIGHT}{DOWN}{DOWN}{DOWN}{ENTER}'; Check "przezroczystosc 30% ($([U]::Alpha($o)))" ([U]::Alpha($o) -eq 178); Shot '23-przezroczyste'
 $q = [U]::Rect($o); Pick '{DOWN}{DOWN}{DOWN}{ENTER}'; $z = [U]::Rect($o); Check "zwiniete ($($z[3] - $z[1]))" (($z[3] - $z[1]) -lt 60); Shot '24-zwiniete'
 Pick '{UP}{ENTER}'; $z = [U]::Rect($o); Check 'przywrocone zwykle okno' (($z[3] - $z[1]) -eq ($q[3] - $q[1]) -and ([U]::GetWindowLong($o, -20) -band 8) -eq 0 -and [U]::Alpha($o) -eq -1)
