@@ -20,6 +20,10 @@ public static class U {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder b, int n);
   public static void Key(byte k) { uint e = k == 0x5B ? 1u : 0u; keybd_event(k,0,e,UIntPtr.Zero); System.Threading.Thread.Sleep(60); keybd_event(k,0,e|2,UIntPtr.Zero); }
   public static void Click() { mouse_event(2,0,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4,0,0,0,UIntPtr.Zero); }
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetLayeredWindowAttributes(IntPtr h, out uint k, out byte a, out uint f);
+  public static int Alpha(IntPtr h) { uint k, f; byte a; return GetLayeredWindowAttributes(h, out k, out a, out f) ? a : -1; }
   public static string Front() { var b = new StringBuilder(200); GetClassName(GetForegroundWindow(), b, 200); return b.ToString(); }
 }
 '@
@@ -80,6 +84,21 @@ Start-Process $exe '/exit' -Wait; Start-Sleep 1; $ini = (Get-Content $data -Raw)
 [U]::SetCursorPos(500, 400) | Out-Null; WinAltQ; Start-Sleep 1; [U]::SetCursorPos(500, 260) | Out-Null; Start-Sleep -Milliseconds 300; [U]::Click(); Start-Sleep 3; Check 'klikniecie uruchamia (charmap)' ($null -ne (Get-Process charmap -ErrorAction SilentlyContinue)); Check 'po uruchomieniu znika' (-not (Rad)); Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process
 [U]::SetCursorPos(5, 5) | Out-Null; Start-Process $exe '/radial' -Wait; Start-Sleep 1; $q = [U]::Rect([U]::FindWindow('PakerMenuRad', [NullString]::Value)); Check "przy krawedzi miesci sie na ekranie ($($q -join ','))" ((Rad) -and $q[0] -ge 0 -and $q[1] -ge 0); [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; Check 'Esc zamyka kolowe' (-not (Rad))
 Start-Process $exe '/exit' -Wait; Start-Sleep 1; [IO.File]::WriteAllText($data, ($ini -replace 'radial=1', 'radial=0')); Start-Process $exe '/lang=pl /background'; Start-Sleep 6; WinAltQ; Start-Sleep 1; Check 'wylaczone nie reaguje na skrot' (-not (Rad)); Start-Process $exe '/exit' -Wait; Start-Sleep 1; [IO.File]::WriteAllText($data, $ini)
+# 0.7.0: menu okna, na oknie innego programu
+Start-Process $exe '/exit' -Wait; Start-Sleep 1; [IO.File]::WriteAllText($data, $ini); Start-Process $exe '/lang=pl /background'; Start-Sleep 6
+$form = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object System.Windows.Forms.Form; `$f.Text = 'ProbaOkna'; `$f.StartPosition = 'Manual'; `$f.Location = New-Object System.Drawing.Point 200, 150; `$f.Size = New-Object System.Drawing.Size 500, 320; `$f.WindowState = 'Normal'; [void]`$f.ShowDialog()"
+$o = [IntPtr]::Zero; for ($i = 0; $i -lt 30 -and $o -eq [IntPtr]::Zero; $i++) { Start-Sleep 1; $o = [U]::FindWindow([NullString]::Value, 'ProbaOkna') }; Check 'okno probne' ($o -ne [IntPtr]::Zero); Start-Sleep 1
+function Focus { $q = [U]::Rect($o); [U]::SetCursorPos($q[0] + 200, $q[1] + 15) | Out-Null; Start-Sleep -Milliseconds 300; [U]::Click(); Start-Sleep -Milliseconds 500 }
+function WinAltW { [U]::keybd_event(0x5B, 0, 1, [UIntPtr]::Zero); [U]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [U]::Key(0x57); [U]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero); [U]::keybd_event(0x5B, 0, 3, [UIntPtr]::Zero); Start-Sleep 1 }
+function Pick($k) { WinAltW; [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep 1 }
+if (-not [U]::IsWindowVisible($o)) { Write-Host 'okno probne niewidoczne' }; Focus; WinAltW; Shot '22-menu-okna'; Check 'Win+Alt+W otwiera menu okna' ([U]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero); [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}'); Start-Sleep 1
+Check 'okno na wierzchu' (([U]::GetWindowLong($o, -20) -band 8) -ne 0); Pick '{DOWN}{DOWN}{RIGHT}{DOWN}{DOWN}{DOWN}{ENTER}'; Check "przezroczystosc 30% ($([U]::Alpha($o)))" ([U]::Alpha($o) -eq 178); Shot '23-przezroczyste'
+$q = [U]::Rect($o); Pick '{DOWN}{DOWN}{DOWN}{ENTER}'; $z = [U]::Rect($o); Check "zwiniete ($($z[3] - $z[1]))" (($z[3] - $z[1]) -lt 60); Shot '24-zwiniete'
+Pick '{UP}{ENTER}'; $z = [U]::Rect($o); Check 'przywrocone zwykle okno' (($z[3] - $z[1]) -eq ($q[3] - $q[1]) -and ([U]::GetWindowLong($o, -20) -band 8) -eq 0 -and [U]::Alpha($o) -eq -1)
+Pick '{DOWN}{DOWN}{DOWN}{DOWN}{ENTER}'; Check 'schowane przy zegarze' (-not [U]::IsWindowVisible($o)); Shot '25-schowane'; Pick '{UP}{ENTER}'; Check 'pokazane z menu' ([U]::IsWindowVisible($o))
+Focus; Pick '{DOWN}{DOWN}{DOWN}{DOWN}{ENTER}'; Check 'schowane drugi raz' (-not [U]::IsWindowVisible($o)); Start-Process $exe '/exit' -Wait; Start-Sleep 2; Check 'zakonczenie programu oddaje okno' ([U]::IsWindowVisible($o))
+Start-Process $exe '/lang=pl /background'; Start-Sleep 6; Focus; Pick '{DOWN}{DOWN}{DOWN}{DOWN}{ENTER}'; Check 'schowane trzeci raz' (-not [U]::IsWindowVisible($o)); Get-Process MenuStart | Stop-Process -Force; Start-Sleep 1; Check 'po awarii jeszcze schowane' (-not [U]::IsWindowVisible($o)); Start-Process $exe '/lang=pl /background'; Start-Sleep 5; Check 'po awarii okno wraca' ([U]::IsWindowVisible($o))
+Stop-Process $form -Force -ErrorAction SilentlyContinue
 # 0.5.0: przypiete foldery i pliki, przeciaganie, rozmiar, ostatnie pliki, nowe programy
 Start-Process $exe '/exit' -Wait; Start-Sleep 1
 $txt = "$env:USERPROFILE\Documents\Raport testowy.txt"; Set-Content $txt 'test'; Invoke-Item $txt; Start-Sleep 5; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force

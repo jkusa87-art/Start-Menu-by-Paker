@@ -38,7 +38,7 @@ using std::min; using std::max;
 #include <unordered_map>
 #include <cstdio>
 typedef std::wstring ws;
-#define VER L"0.6.0"
+#define VER L"0.7.0"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -58,7 +58,7 @@ static const wchar_t* T(const wchar_t* pl, const wchar_t* en) {
 static int sysLang() { switch (PRIMARYLANGID(GetUserDefaultUILanguage())) { case LANG_POLISH: return 0; case LANG_GERMAN: return 2; case LANG_FRENCH: return 3; case LANG_SPANISH: return 4; case LANG_ITALIAN: return 5; case LANG_PORTUGUESE: return 6; case LANG_DUTCH: return 7; case LANG_CZECH: return 8; case LANG_SLOVAK: return 9; case LANG_UKRAINIAN: return 10; case LANG_RUSSIAN: return 11; case LANG_TURKISH: return 12; case LANG_CHINESE: return 13; } return L_EN; }
 #define APPNAME T(L"Menu Start by Paker", L"Start Menu by Paker")
 
-enum { WM_TOGGLE = WM_APP + 1, WM_CATALOG, WM_ICON, WM_TRAY, WM_REMOTE, WM_AD, WM_RECENT, WM_RADIAL };
+enum { WM_TOGGLE = WM_APP + 1, WM_CATALOG, WM_ICON, WM_TRAY, WM_REMOTE, WM_AD, WM_RECENT, WM_RADIAL, WM_WINMENU };
 static const ULONG_PTR INJ = 0x50414B52;
 
 static HINSTANCE g_inst; static HWND g_main, g_menu, g_edit, g_set;
@@ -66,7 +66,7 @@ static std::atomic<bool> g_paused{ false };
 
 // ---------- ustawienia ----------
 struct Settings {
-    std::atomic<int> style{ 0 }, theme{ 0 }, pos{ 0 }, big{ 1 }, winKey{ 1 }, click{ 1 }, frequent{ 1 }, store{ 1 }, size{ 0 }, allFirst{ 0 }, pwr{ 1 }, icon{ 0 }, radial{ 1 }; // icon: ikona przy zegarze, domyslnie ukryta
+    std::atomic<int> style{ 0 }, theme{ 0 }, pos{ 0 }, big{ 1 }, winKey{ 1 }, click{ 1 }, frequent{ 1 }, store{ 1 }, size{ 0 }, allFirst{ 0 }, pwr{ 1 }, icon{ 0 }, radial{ 1 }, winMenu{ 1 }; // icon: ikona przy zegarze, domyslnie ukryta
     int lang = 0, ad = 0, autoSet = 0; // lang: 0 = jezyk systemu, dalej numer + 1; ad = ktory program na pasku
     int right = 0x7FFF, cw = 0, ch = 0; ULONGLONG since = 0; // wlasny rozmiar; od kiedy oznaczac nowe programy
     std::vector<ws> pins; std::map<ws, int> runs; std::set<ws> hidden; bool first = true;
@@ -85,7 +85,7 @@ static void saveCfg() {
     auto n = [&](const char* k, int v) { snprintf(b, 64, "%s=%d\n", k, v); o += b; };
     n("style", g_s.style); n("theme", g_s.theme); n("pos", g_s.pos); n("big", g_s.big); n("winkey", g_s.winKey); n("click", g_s.click);
     n("frequent", g_s.frequent); n("store", g_s.store); n("right", g_s.right); n("lang", g_s.lang); n("ad", g_s.ad);
-    n("size", g_s.size); n("cw", g_s.cw); n("ch", g_s.ch); n("allfirst", g_s.allFirst); n("power", g_s.pwr); n("auto", g_s.autoSet); n("icon", g_s.icon); n("radial", g_s.radial); o += "since=" + std::to_string(g_s.since) + "\n";
+    n("size", g_s.size); n("cw", g_s.cw); n("ch", g_s.ch); n("allfirst", g_s.allFirst); n("power", g_s.pwr); n("auto", g_s.autoSet); n("icon", g_s.icon); n("radial", g_s.radial); n("winmenu", g_s.winMenu); o += "since=" + std::to_string(g_s.since) + "\n";
     for (auto& p : g_s.pins) o += "pin=" + u8(p) + "\n";
     for (auto& p : g_s.hidden) o += "hide=" + u8(p) + "\n";
     for (auto& p : g_s.runs) { snprintf(b, 64, "run=%d|", p.second); o += b + u8(p.first) + "\n"; }
@@ -102,7 +102,7 @@ static void loadCfg() {
         size_t e = d.find('\n', p); if (e == std::string::npos) e = d.size();
         std::string l = d.substr(p, e - p); p = e + 1; size_t q = l.find('='); if (q == std::string::npos) continue;
         std::string k = l.substr(0, q), v = l.substr(q + 1); int i = atoi(v.c_str());
-        if (k == "radial") g_s.radial = i != 0; else if (k == "style") g_s.style = i == 1; else if (k == "theme") g_s.theme = max(0, min(2, i)); else if (k == "pos") g_s.pos = i == 1; else if (k == "big") g_s.big = i != 0;
+        if (k == "radial") g_s.radial = i != 0; else if (k == "winmenu") g_s.winMenu = i != 0; else if (k == "style") g_s.style = i == 1; else if (k == "theme") g_s.theme = max(0, min(2, i)); else if (k == "pos") g_s.pos = i == 1; else if (k == "big") g_s.big = i != 0;
         else if (k == "winkey") g_s.winKey = i != 0; else if (k == "click") g_s.click = i != 0; else if (k == "frequent") g_s.frequent = i != 0; else if (k == "store") g_s.store = i != 0;
         else if (k == "size") g_s.size = max(0, min(2, i)); else if (k == "cw") g_s.cw = max(0, min(5000, i)); else if (k == "ch") g_s.ch = max(0, min(5000, i)); else if (k == "allfirst") g_s.allFirst = i != 0; else if (k == "power") g_s.pwr = i >= 1 && i <= 6 ? i : 1; else if (k == "auto") g_s.autoSet = i != 0; else if (k == "icon") g_s.icon = i != 0; else if (k == "since") g_s.since = strtoull(v.c_str(), 0, 10);
         else if (k == "right") g_s.right = i; else if (k == "lang") g_s.lang = max(0, min((int)NLANG, i)); else if (k == "ad") g_s.ad = max(0, i); else if (k == "pin") g_s.pins.push_back(u16(v)); else if (k == "hide") g_s.hidden.insert(u16(v));
@@ -817,7 +817,7 @@ static std::vector<Opt>& opts() {
         { L"Rozmiar menu", L"Menu size", &g_s.size, { { L"Zwykły", L"Normal" },{ L"Duży", L"Big" } } },
         { L"Położenie", L"Position", &g_s.pos, { { L"Przy Start", L"At Start" },{ L"Po lewej", L"Left" } } }, { L"Ikony na głównej liście", L"Main list icons", &g_s.big, { { L"Małe", L"Small" },{ L"Duże", L"Large" } } },
         { L"Otwieraj klawiszem Windows", L"Open with the Windows key", &g_s.winKey, {} }, { L"Otwieraj przyciskiem Start", L"Open with the Start button", &g_s.click, {} }, { L"Pokazuj często używane", L"Show frequently used", &g_s.frequent, {} },
-        { L"Pokazuj aplikacje ze Sklepu", L"Show Store apps", &g_s.store, {} }, { L"Zaczynaj od pełnej listy", L"Open on All programs", &g_s.allFirst, {} }, { L"Uruchamiaj razem z Windows", L"Start with Windows", 0, {} }, { L"Ikona przy zegarze", L"Icon near the clock", &g_s.icon, {} }, { L"Menu kołowe (Win + Alt + Q)", L"Radial menu (Win + Alt + Q)", &g_s.radial, {} } }; return o;
+        { L"Pokazuj aplikacje ze Sklepu", L"Show Store apps", &g_s.store, {} }, { L"Zaczynaj od pełnej listy", L"Open on All programs", &g_s.allFirst, {} }, { L"Uruchamiaj razem z Windows", L"Start with Windows", 0, {} }, { L"Ikona przy zegarze", L"Icon near the clock", &g_s.icon, {} }, { L"Menu kołowe (Win + Alt + Q)", L"Radial menu (Win + Alt + Q)", &g_s.radial, {} }, { L"Menu okna (Win + Alt + W)", L"Window menu (Win + Alt + W)", &g_s.winMenu, {} } }; return o;
 }
 // Pasek rodziny Paker: lista z pakersoft.com, pobierana tylko po otwarciu ustawien
 struct Js { int t = 0; std::string s; std::vector<Js> a; std::vector<std::pair<std::string, Js>> o; const Js* get(const char* k) const { for (auto& x : o) if (x.first == k) return &x.second; return 0; } };
@@ -867,7 +867,7 @@ static void loadAd() { // jeden program na otwarcie ustawien, bez animacji
         auto* r = new AdRes{ {}, 0 }; if (!v.empty()) { r->ad = v[turn % v.size()]; std::string p; if (!r->ad.icon.empty() && download(L"/" + u16(r->ad.icon), 200000, p)) if (IStream* s = SHCreateMemStream((const BYTE*)p.data(), (UINT)p.size())) { std::unique_ptr<Gdiplus::Bitmap> b(Gdiplus::Bitmap::FromStream(s)); if (b && b->GetLastStatus() == Gdiplus::Ok && b->GetWidth() <= 1024 && b->GetHeight() <= 1024) r->pic = b->Clone(0, 0, b->GetWidth(), b->GetHeight(), PixelFormat32bppARGB); s->Release(); } }
         CoUninitialize(); if (!PostMessageW(g_main, WM_AD, 0, (LPARAM)r)) { delete r->pic; delete r; } }).detach();
 }
-struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 722, NCH = 5; enum { O_THEMEROW = 1, O_PLACE = 100, O_PWR = 250, O_AD = 300, O_FEED = 400, O_OK = 500, O_TAB = 600, O_THEME = 610, O_LNG = 620 }; static int g_tab = 0; // 0 = Ustawienia (tryb i jezyk), 1 = Ustawienia programu
+struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 758, NCH = 5; enum { O_THEMEROW = 1, O_PLACE = 100, O_PWR = 250, O_AD = 300, O_FEED = 400, O_OK = 500, O_TAB = 600, O_THEME = 610, O_LNG = 620 }; static int g_tab = 0; // 0 = Ustawienia (tryb i jezyk), 1 = Ustawienia programu
 static void setLayout() {
     double k = g_k; g_k = g_sk; g_ctl.clear(); auto& o = opts(); for (int i = 0; i < 2; i++) g_ctl.push_back({ { S(12 + i * 226), S(70), S(234 + i * 226), S(106) }, O_TAB, i });
     if (!g_tab) {
@@ -877,7 +877,7 @@ static void setLayout() {
     } else {
         int y = S(118); for (int i = 0; i < NCH; i++) { if (i == O_THEMEROW) continue; int n = (int)o[i].ch.size(), w = S(n == 3 ? 92 : 112), x = S(526) - n * w; for (int j = 0; j < n; j++) g_ctl.push_back({ { x + j * w, y + S(3), x + (j + 1) * w - S(4), y + S(33) }, i, j }); y += S(36); }
         g_ctl.push_back({ { S(368), y + S(3), S(522), y + S(33) }, O_PWR, 0 }); y += S(44); // dalej przelaczniki w dwoch kolumnach
-        for (int i = NCH; i < (int)o.size(); i++) { int c = (i - NCH) % 2, yy = y + (i - NCH) / 2 * S(36); g_ctl.push_back({ { S(c ? 480 : 216), yy + S(7), S(c ? 522 : 258), yy + S(29) }, i, -1 }); } y += S(177);
+        for (int i = NCH; i < (int)o.size(); i++) { int c = (i - NCH) % 2, yy = y + (i - NCH) / 2 * S(36); g_ctl.push_back({ { S(c ? 480 : 216), yy + S(7), S(c ? 522 : 258), yy + S(29) }, i, -1 }); } y += S(213);
         for (int i = 0; i < NPLACES; i++) { int cx = S(24) + (i % 4) * S(126), cy = y + (i / 4) * S(33); g_ctl.push_back({ { cx, cy, cx + S(120), cy + S(28) }, O_PLACE, PORD[i] }); } g_ctl.push_back({ { S(322), y - S(29), S(522), y - S(3) }, O_FEED, 0 });
     }
     g_ctl.push_back({ { S(412), S(SH_ - 96), S(522), S(SH_ - 60) }, O_OK, 0 }); g_ctl.push_back({ { 0, S(SH_ - 48), S(SW_), S(SH_) }, O_AD, 0 }); g_k = k;
@@ -894,13 +894,13 @@ static void setIcon(Gdiplus::Graphics& g, const Ctl& c, int x, int y, int d, COL
     else { Gdiplus::GraphicsPath h, z; h.AddEllipse(X, Y, f, f); z.AddEllipse(X + f * .35f, Y - f * .12f, f * .85f, f * .85f); Gdiplus::Region r(&h); r.Exclude(&z); g.FillRegion(&b, &r); }
 }
 static void paintSet(HDC dc, RECT rc) {
-    double k = g_k; g_k = g_sk; HFONT f = mkFont(14, 400), b = mkFont(20, 600), s = mkFont(12, 400), sb = mkFont(14, 600); backdrop(dc, rc); if (g_tab) { card(dc, { S(12), S(112), S(SW_ - 12), S(302) }, S(12), g_t.bg); card(dc, { S(12), S(308), S(SW_ - 12), S(451) }, S(12), g_t.bg); } else card(dc, { S(12), S(112), S(SW_ - 12), S(SH_ - 110) }, S(12), g_t.bg); { RECT br = { 0, S(SH_ - 48), rc.right, rc.bottom }; fill(dc, br, g_t.bg); }
+    double k = g_k; g_k = g_sk; HFONT f = mkFont(14, 400), b = mkFont(20, 600), s = mkFont(12, 400), sb = mkFont(14, 600); backdrop(dc, rc); if (g_tab) { card(dc, { S(12), S(112), S(SW_ - 12), S(302) }, S(12), g_t.bg); card(dc, { S(12), S(308), S(SW_ - 12), S(487) }, S(12), g_t.bg); } else card(dc, { S(12), S(112), S(SW_ - 12), S(SH_ - 110) }, S(12), g_t.bg); { RECT br = { 0, S(SH_ - 48), rc.right, rc.bottom }; fill(dc, br, g_t.bg); }
     HICON ic = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(1), IMAGE_ICON, S(44), S(44), 0); DrawIconEx(dc, S(22), S(16), ic, S(44), S(44), 0, 0, DI_NORMAL); DestroyIcon(ic);
     text(dc, APPNAME, { S(78), S(14), S(520), S(40) }, g_t.text, b); text(dc, ws(T(L"otworzy wszystko po staremu", L"opens everything the classic way")) + L"  ·  " VER L"  ·  pakersoft.com", { S(78), S(40), S(526), S(60) }, g_t.dim, s);
     auto& o = opts(); if (!g_tab) text(dc, T(L"Język", L"Language"), { S(24), S(172), S(340), S(200) }, g_t.text, sb); else {
     int y = S(118); for (int i = 0; i < NCH; i++) { if (i == O_THEMEROW) continue; auto& x = o[i]; int rx = 526 - (int)x.ch.size() * (x.ch.size() == 3 ? 92 : 112) - 6; text(dc, T(x.pl, x.en), { S(24), y, S(rx), y + S(36) }, g_t.text, f); y += S(36); }
     text(dc, T(L"Przycisk zasilania", L"Power button"), { S(24), y, S(360), y + S(36) }, g_t.text, f); y += S(44);
-    for (int i = NCH; i < (int)o.size(); i++) { int c = (i - NCH) % 2, yy = y + (i - NCH) / 2 * S(36); ws t = T(o[i].pl, o[i].en); RECT q = { S(c ? 288 : 24), yy, S(c ? 474 : 210), yy + S(36) }; text(dc, t, q, g_t.text, textW(dc, t, f) > q.right - q.left ? s : f); } y += S(144);
+    for (int i = NCH; i < (int)o.size(); i++) { int c = (i - NCH) % 2, yy = y + (i - NCH) / 2 * S(36); ws t = T(o[i].pl, o[i].en); RECT q = { S(c ? 288 : 24), yy, S(c ? 474 : 210), yy + S(36) }; text(dc, t, q, g_t.text, textW(dc, t, f) > q.right - q.left ? s : f); } y += S(180);
     text(dc, T(L"Prawa kolumna", L"Right column"), { S(24), y + S(5), S(320), y + S(31) }, g_t.text, sb); }
     Gdiplus::Graphics gp(dc); gp.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias); gp.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic); gp.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
     for (size_t i = 0; i < g_ctl.size(); i++) {
@@ -934,7 +934,7 @@ static void paintSet(HDC dc, RECT rc) {
     SelectObject(dc, GetStockObject(SYSTEM_FONT)); for (HFONT x : { f,b,s,sb }) DeleteObject(x); g_k = k;
 }
 static void tray(DWORD op);
-static void radialKey() { UnregisterHotKey(g_main, 1); if (g_s.radial) RegisterHotKey(g_main, 1, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'Q'); }
+static void radialKey() { UnregisterHotKey(g_main, 1); if (g_s.radial) RegisterHotKey(g_main, 1, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'Q'); UnregisterHotKey(g_main, 2); if (g_s.winMenu) RegisterHotKey(g_main, 2, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'W'); }
 static void setLang() { g_lang = g_s.lang ? g_s.lang - 1 : sysLang(); }
 static void pickPower(const Ctl& c) {
     HMENU m = CreatePopupMenu(); for (int a : { P_OFF, P_RESTART, P_SLEEP, P_HIB, P_LOCK, P_LOGOFF }) if (a != P_HIB || IsPwrHibernateAllowed()) AppendMenuW(m, g_s.pwr == a ? MF_CHECKED : 0, a, actName(a));
@@ -950,7 +950,7 @@ static void press(int i) {
     if (c.o == O_AD) { run(L"https://pakersoft.com/?app=" + u16(g_ad.ad.id.empty() ? "paker" : g_ad.ad.id)); return; }
     if (c.o == O_PLACE) g_s.right ^= 1 << c.v; else if (c.o == O_THEME) g_s.theme = c.v; else if (!o[c.o].v) setAutostart(!autostart()); else *o[c.o].v = c.v < 0 ? !*o[c.o].v : c.v;
     if (c.o < 100 && o[c.o].v == &g_s.icon) tray(g_s.icon ? NIM_ADD : NIM_DELETE);
-    if (c.o < 100 && o[c.o].v == &g_s.radial) radialKey();
+    if (c.o < 100 && (o[c.o].v == &g_s.radial || o[c.o].v == &g_s.winMenu)) radialKey();
     saveCfg(); setTheme(); BOOL d = g_t.dark; DwmSetWindowAttribute(g_set, 20, &d, 4); InvalidateRect(g_set, 0, 0);
 }
 static void fitSet(HWND h, UINT dpi, bool center) { // okno zawsze miesci sie na ekranie, takze przy duzym skalowaniu
@@ -970,6 +970,85 @@ static LRESULT CALLBACK setProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 static void openSettings() {
     if (g_set) { ShowWindow(g_set, SW_RESTORE); toFront(g_set); return; } setTheme(); g_foc = -1; g_tab = 0; g_set = CreateWindowExW(0, L"PakerMenuSet", APPNAME, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, CW_USEDEFAULT, CW_USEDEFAULT, 100, 100, 0, 0, g_inst, 0); if (!g_set) return;
     BOOL dk = g_t.dark; DwmSetWindowAttribute(g_set, 20, &dk, 4); UINT d = GetDpiForWindow(g_set); fitSet(g_set, d ? d : 96, true); ShowWindow(g_set, SW_SHOW); toFront(g_set); loadAd();
+}
+
+// ---------- menu okna (Win + Alt + W): na wierzchu, przezroczystosc, zwijanie, chowanie, drugi monitor, blokada krzyzyka ----------
+// Zwykle wywolania systemu z naszego procesu, bez wstrzykiwania kodu. Okna programow uruchomionych jako administrator sa poza zasiegiem.
+struct Win { HWND h = 0; DWORD pid = 0; bool topSet = false, rolled = false, zoomed = false, locked = false, hidden = false, alphaSet = false, layered0 = false; int pct = 0, fullH = 0; UINT id = 0; };
+static std::vector<Win> g_wins; static UINT g_winId = 100; static HWND g_prevFg;
+static DWORD pidOf(HWND h) { DWORD p = 0; GetWindowThreadProcessId(h, &p); return p; }
+static ws winFile() { ws c = cfgPath(); return c.substr(0, c.rfind(L'\\')) + L"\\windows.txt"; }
+static void winSave() { // po awarii programu schowane i zwiniete okna wracaja przy nastepnym uruchomieniu
+    std::string o; for (auto& x : g_wins) if (x.hidden || x.rolled || x.locked) { char b[120]; snprintf(b, sizeof b, "%llu %lu %d %d %d %d\n", (unsigned long long)(ULONG_PTR)x.h, (unsigned long)x.pid, (int)x.hidden, x.rolled ? x.fullH : 0, (int)x.zoomed, (int)x.locked); o += b; }
+    if (o.empty()) { DeleteFileW(winFile().c_str()); return; }
+    HANDLE f = CreateFileW(winFile().c_str(), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0); if (f != INVALID_HANDLE_VALUE) { DWORD n; WriteFile(f, o.data(), (DWORD)o.size(), &n, 0); CloseHandle(f); }
+}
+static void winTray(DWORD op, const Win& x) { // schowane okno ma wlasna ikone przy zegarze
+    NOTIFYICONDATAW n = { sizeof n }; n.hWnd = g_main; n.uID = x.id; if (op != NIM_DELETE) {
+        DWORD_PTR r = 0; for (WPARAM k : { (WPARAM)ICON_SMALL2, (WPARAM)ICON_SMALL, (WPARAM)ICON_BIG }) if (!r) SendMessageTimeoutW(x.h, WM_GETICON, k, 0, SMTO_ABORTIFHUNG, 200, &r); if (!r) r = GetClassLongPtrW(x.h, GCLP_HICONSM); if (!r) r = GetClassLongPtrW(x.h, GCLP_HICON);
+        n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; n.uCallbackMessage = WM_TRAY; n.hIcon = r ? (HICON)r : LoadIconW(0, IDI_APPLICATION); InternalGetWindowText(x.h, n.szTip, 127); if (!*n.szTip) lstrcpynW(n.szTip, APPNAME, 128); }
+    Shell_NotifyIconW(op, &n);
+}
+static bool plain(const Win& x) { return !x.topSet && !x.rolled && !x.locked && !x.hidden && !x.alphaSet; }
+static void winPrune() { // zamkniete okna i takie, ktore program pokazal sam
+    bool ch = false; for (size_t i = 0; i < g_wins.size();) { auto& x = g_wins[i]; bool gone = !IsWindow(x.h) || pidOf(x.h) != x.pid; if (x.hidden && (gone || IsWindowVisible(x.h))) { winTray(NIM_DELETE, x); x.hidden = false; ch = true; } if (gone || plain(x)) { g_wins.erase(g_wins.begin() + i); ch = true; } else i++; }
+    if (ch) winSave(); bool any = false; for (auto& x : g_wins) if (x.hidden) any = true; if (g_main) { if (any) SetTimer(g_main, 3, 2000, 0); else KillTimer(g_main, 3); }
+}
+static Win& winOf(HWND h) { for (auto& x : g_wins) if (x.h == h) return x; Win x; x.h = h; x.pid = pidOf(h); x.id = g_winId++; g_wins.push_back(x); return g_wins.back(); }
+static HWND winTarget(HWND h) { // okno programu, a nie pulpit, pasek zadan ani nasze menu
+    h = h ? GetAncestor(h, GA_ROOT) : 0; if (!h || !IsWindowVisible(h) || pidOf(h) == GetCurrentProcessId() || h == GetShellWindow()) return 0; wchar_t c[80] = L""; GetClassNameW(h, c, 80);
+    for (auto x : { L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"Progman", L"WorkerW", L"Windows.UI.Core.CoreWindow", L"XamlExplorerHostIslandWindow", L"TopLevelWindowForOverflowXamlIsland", L"NotifyIconOverflowWindow", L"ForegroundStaging" }) if (!wcscmp(c, x)) return 0; return h;
+}
+static bool winReach(HWND h) { return !IsHungAppWindow(h) && PostMessageW(h, WM_NULL, 0, 0); } // system odmawia, gdy okno ma wyzsze uprawnienia
+static bool isTop(HWND h) { return GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST; }
+static bool winTop(HWND h, bool on) { SetWindowPos(h, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); bool ok = isTop(h) == on; if (ok) winOf(h).topSet = on; return ok; }
+static bool winAlpha(HWND h, int pct) {
+    auto& x = winOf(h); LONG_PTR e = GetWindowLongPtrW(h, GWL_EXSTYLE); if (!x.alphaSet) { x.layered0 = e & WS_EX_LAYERED; BYTE a; DWORD f; COLORREF k; if (x.layered0 && !GetLayeredWindowAttributes(h, &k, &a, &f)) return false; } // okno rysuje przezroczystosc samo
+    if (!pct) { if (!x.alphaSet) return true; SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA); if (!x.layered0) { SetWindowLongPtrW(h, GWL_EXSTYLE, e & ~(LONG_PTR)WS_EX_LAYERED); RedrawWindow(h, 0, 0, RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN); } x.alphaSet = false; x.pct = 0; return true; }
+    if (!(e & WS_EX_LAYERED)) SetWindowLongPtrW(h, GWL_EXSTYLE, e | WS_EX_LAYERED); if (!SetLayeredWindowAttributes(h, 0, (BYTE)(255 * (100 - pct) / 100), LWA_ALPHA)) return false; x.alphaSet = true; x.pct = pct; return true;
+}
+static bool winRoll(HWND h, bool on) {
+    auto& x = winOf(h); RECT r; const UINT F = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING; if (on == x.rolled) return true;
+    if (!on) { GetWindowRect(h, &r); SetWindowPos(h, 0, r.left, r.top, r.right - r.left, x.fullH, F); if (x.zoomed) ShowWindow(h, SW_MAXIMIZE); x.rolled = x.zoomed = false; return true; }
+    x.zoomed = IsZoomed(h); if (x.zoomed) ShowWindow(h, SW_RESTORE); GetWindowRect(h, &r); x.fullH = r.bottom - r.top; UINT d = GetDpiForWindow(h); if (!d) d = 96; int bar = GetSystemMetricsForDpi(SM_CYCAPTION, d) + GetSystemMetricsForDpi(SM_CYFRAME, d) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, d) + 1;
+    RECT b; if (SUCCEEDED(DwmGetWindowAttribute(h, 5 /* DWMWA_CAPTION_BUTTON_BOUNDS */, &b, sizeof b)) && b.bottom < 200) bar = max(bar, (int)b.bottom + 1);
+    if (x.fullH > bar) SetWindowPos(h, 0, r.left, r.top, r.right - r.left, bar, F); RECT q; GetWindowRect(h, &q); x.rolled = true; if (q.bottom - q.top <= bar + 12 && x.fullH > bar) return true;
+    winRoll(h, false); return false; // program nie pozwala na tak niskie okno
+}
+static bool winHide(HWND h) { ShowWindow(h, SW_HIDE); if (IsWindowVisible(h)) return false; auto& x = winOf(h); x.hidden = true; winTray(NIM_ADD, x); return true; }
+static void winShow(HWND h) { for (auto& x : g_wins) if (x.h == h && x.hidden) { ShowWindow(h, SW_SHOW); if (IsIconic(h)) ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); x.hidden = false; winTray(NIM_DELETE, x); break; } }
+static bool winLock(HWND h, bool on) { HMENU m = GetSystemMenu(h, FALSE); if (!m || EnableMenuItem(m, SC_CLOSE, MF_BYCOMMAND | (on ? MF_GRAYED : MF_ENABLED)) == -1) return false; SetWindowPos(h, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED); winOf(h).locked = on; return true; }
+static RECT mapRect(const RECT& r, const RECT& a, const RECT& b) { // to samo miejsce na innym monitorze, zawsze w calosci widoczne
+    int aw = max(1L, a.right - a.left), ah = max(1L, a.bottom - a.top), bw = b.right - b.left, bh = b.bottom - b.top, w = min((int)(r.right - r.left), bw), h = min((int)(r.bottom - r.top), bh);
+    int x = b.left + MulDiv(r.left - a.left, bw, aw), y = b.top + MulDiv(r.top - a.top, bh, ah); x = max((int)b.left, min(x, (int)b.right - w)); y = max((int)b.top, min(y, (int)b.bottom - h)); return { x, y, x + w, y + h };
+}
+static BOOL CALLBACK enumMon(HMONITOR m, HDC, LPRECT, LPARAM l) { ((std::vector<HMONITOR>*)l)->push_back(m); return TRUE; }
+static bool winMove(HWND h) {
+    std::vector<HMONITOR> v; EnumDisplayMonitors(0, 0, enumMon, (LPARAM)&v); if (v.size() < 2) return false; HMONITOR c = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST); size_t i = 0; while (i < v.size() && v[i] != c) i++; MONITORINFO a = { sizeof a }, b = { sizeof b }; GetMonitorInfoW(c, &a); GetMonitorInfoW(v[(i + 1) % v.size()], &b);
+    bool z = IsZoomed(h); if (z) ShowWindow(h, SW_RESTORE); RECT r; GetWindowRect(h, &r); r = mapRect(r, a.rcWork, b.rcWork); for (int k = 0; k < 2; k++) SetWindowPos(h, 0, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE); if (z) ShowWindow(h, SW_MAXIMIZE); return true; // drugi raz: po zmianie skali okno samo zmienia rozmiar
+}
+static void winReset(HWND h, bool all) { // all: takze to, co tylko zmienia wyglad
+    for (size_t i = 0; i < g_wins.size(); i++) if (g_wins[i].h == h) { if (IsWindow(h) && pidOf(h) == g_wins[i].pid) { if (g_wins[i].hidden) winShow(h); if (!IsHungAppWindow(h)) { if (g_wins[i].rolled) winRoll(h, false); if (g_wins[i].locked) winLock(h, false); if (all) { if (g_wins[i].alphaSet) winAlpha(h, 0); if (g_wins[i].topSet) winTop(h, false); } } } break; }
+}
+static void winRestoreAll() { std::vector<HWND> v; for (auto& x : g_wins) v.push_back(x.h); for (HWND h : v) winReset(h, true); g_wins.clear(); winSave(); }
+static void winRecover() { // poprzednim razem program nie zamknal sie normalnie
+    FILE* f = _wfopen(winFile().c_str(), L"r"); if (!f) return; unsigned long long h; unsigned long p; int hid, full, zoom, lock;
+    while (fscanf(f, "%llu %lu %d %d %d %d", &h, &p, &hid, &full, &zoom, &lock) == 6) { HWND w = (HWND)(ULONG_PTR)h; if (!IsWindow(w) || pidOf(w) != p) continue; auto& x = winOf(w); x.hidden = hid && !IsWindowVisible(w); x.rolled = full > 0; x.fullH = full; x.zoomed = zoom; x.locked = lock; }
+    fclose(f); winRestoreAll();
+}
+static void winMenu(HWND t) {
+    if (g_classic || g_popup) { EndMenu(); return; } winPrune(); t = winTarget(t); std::vector<HWND> hid; for (auto& x : g_wins) if (x.hidden) hid.push_back(x.h); if (!t && hid.empty()) { MessageBeep(MB_ICONWARNING); return; } hideMenu(); setTheme();
+    enum { TOP = 1, ROLL, HIDE, MOVE, LOCK, RESET, ALPHA = 20, SHOWN = 200 }; HMENU m = CreatePopupMenu(); Win cur; if (t) for (auto& x : g_wins) if (x.h == t) cur = x;
+    if (t) {
+        AppendMenuW(m, isTop(t) ? MF_CHECKED : 0, TOP, T(L"Zawsze na wierzchu", L"Always on top")); HMENU a = CreatePopupMenu(); for (int p = 0; p <= 80; p += 10) AppendMenuW(a, cur.pct == p ? MF_CHECKED : 0, ALPHA + p, p ? (std::to_wstring(p) + L"%").c_str() : T(L"Brak", L"None")); AppendMenuW(m, MF_POPUP | (cur.pct ? MF_CHECKED : 0), (UINT_PTR)a, T(L"Przezroczystość", L"Transparency"));
+        AppendMenuW(m, cur.rolled ? MF_CHECKED : 0, ROLL, T(L"Zwiń do paska tytułu", L"Roll up to title bar")); AppendMenuW(m, 0, HIDE, T(L"Schowaj przy zegarze", L"Hide near the clock")); AppendMenuW(m, GetSystemMetrics(SM_CMONITORS) > 1 ? 0 : MF_GRAYED, MOVE, T(L"Przenieś na drugi monitor", L"Move to the other monitor")); AppendMenuW(m, cur.locked ? MF_CHECKED : 0, LOCK, T(L"Zablokuj przycisk zamykania", L"Block the close button"));
+        if (!plain(cur)) { AppendMenuW(m, MF_SEPARATOR, 0, 0); AppendMenuW(m, 0, RESET, T(L"Przywróć zwykłe okno", L"Reset this window")); } }
+    if (!hid.empty()) { if (t) AppendMenuW(m, MF_SEPARATOR, 0, 0); for (size_t i = 0; i < hid.size() && i < 50; i++) { wchar_t b[80] = L""; InternalGetWindowText(hid[i], b, 80); ws s = ws(T(L"Pokaż: ", L"Show: ")) + b; for (size_t k = 0; (k = s.find(L'&', k)) != ws::npos; k += 2) s.insert(k, 1, L'&'); AppendMenuW(m, 0, SHOWN + i, s.c_str()); } }
+    POINT p; GetCursorPos(&p); RECT r; if (t && GetWindowRect(t, &r) && !PtInRect(&r, p)) p = { r.left + S(40), r.top + S(34) }; // przy oknie, ktorego dotyczy
+    g_classic = true; SetWindowPos(g_main, HWND_TOPMOST, p.x, p.y, 1, 1, SWP_SHOWWINDOW); toFront(g_main); int c = TrackPopupMenuEx(m, TPM_RETURNCMD, p.x, p.y, g_main, 0); g_classic = false; ShowWindow(g_main, SW_HIDE); PostMessageW(g_main, WM_NULL, 0, 0); DestroyMenu(m);
+    if (c >= SHOWN) { if (c - SHOWN < (int)hid.size()) winShow(hid[c - SHOWN]); winPrune(); winSave(); return; } if (t) SetForegroundWindow(t); if (!c || !t || !IsWindow(t)) return;
+    bool ok = winReach(t); if (ok) { if (c == TOP) ok = winTop(t, !isTop(t)); else if (c == ROLL) ok = winRoll(t, !cur.rolled); else if (c == HIDE) ok = winHide(t); else if (c == MOVE) ok = winMove(t); else if (c == LOCK) ok = winLock(t, !cur.locked); else if (c == RESET) winReset(t, true); else ok = winAlpha(t, c - ALPHA); }
+    winPrune(); winSave(); if (!ok) MessageBoxW(0, T(L"Tego okna nie da się tak zmienić. Program na to nie pozwala albo działa jako administrator.", L"This window can’t be changed that way. The program doesn’t allow it or is running as administrator."), APPNAME, MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST);
 }
 
 // ---------- menu kolowe: 8 pierwszych przypietych wokol kursora ----------
@@ -1015,7 +1094,7 @@ static void radialRun(int i) {
     RadItem r = g_ri[i]; if (r.app >= 0 && r.app < (int)g_cat->apps.size()) runApp(g_cat->apps[r.app]); else run(r.cmd);
 }
 static void radialShow() {
-    if (IsWindowVisible(g_rad)) { radialHide(); return; } if (g_classic || g_popup) return; hideMenu(); setTheme(); POINT p; GetCursorPos(&p); MONITORINFO mi = { sizeof mi }; GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), &mi); RECT w = mi.rcWork;
+    if (IsWindowVisible(g_rad)) { radialHide(); return; } if (g_classic || g_popup) return; g_prevFg = GetForegroundWindow(); hideMenu(); setTheme(); POINT p; GetCursorPos(&p); MONITORINFO mi = { sizeof mi }; GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), &mi); RECT w = mi.rcWork;
     SetWindowPos(g_rad, 0, p.x, p.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); UINT d = GetDpiForWindow(g_rad); g_rk = min((d ? d : 96) / 96.0, (double)min(w.right - w.left, w.bottom - w.top) / RAD_SIZE); int z = (int)(RAD_SIZE * g_rk);
     g_ri = radialItems(); g_rsel = -1; g_rpt = { -1, -1 }; SetWindowPos(g_rad, HWND_TOPMOST, max((int)w.left, min((int)p.x - z / 2, (int)w.right - z)), max((int)w.top, min((int)p.y - z / 2, (int)w.bottom - z)), z, z, SWP_NOACTIVATE); radialDraw(); ShowWindow(g_rad, SW_SHOW); toFront(g_rad);
 }
@@ -1025,7 +1104,8 @@ static LRESULT CALLBACK radProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_ACTIVATE: if (LOWORD(w) == WA_INACTIVE) radialHide(); return 0;
     case WM_MOUSEMOVE: { POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; if (p.x == g_rpt.x && p.y == g_rpt.y) return 0; bool first = g_rpt.x < 0; g_rpt = p; if (!first) pick(radialAt(p.x, p.y, n, g_rk)); return 0; }
     case WM_LBUTTONUP: radialRun(radialAt(GET_X_LPARAM(l), GET_Y_LPARAM(l), n, g_rk)); return 0;
-    case WM_RBUTTONUP: case WM_CLOSE: radialHide(); return 0;
+    case WM_RBUTTONUP: radialHide(); if (g_s.winMenu) PostMessageW(g_main, WM_WINMENU, (WPARAM)g_prevFg, 0); return 0; // prawy przycisk: menu okna, ktore bylo na wierzchu
+    case WM_CLOSE: radialHide(); return 0;
     case WM_SYSKEYDOWN: case WM_KEYDOWN: if (w >= '1' && w < (WPARAM)('1' + n)) radialRun((int)w - '1'); else if (w == VK_ESCAPE) radialHide(); else if (w == VK_RETURN || w == VK_SPACE) radialRun(g_rsel); else if (n && (w == VK_RIGHT || w == VK_DOWN || w == VK_TAB)) pick((g_rsel + 1) % n); else if (n && (w == VK_LEFT || w == VK_UP)) pick(g_rsel <= 0 ? n - 1 : g_rsel - 1); return 0;
     } return DefWindowProcW(h, m, w, l);
 }
@@ -1035,9 +1115,10 @@ static UINT g_tbCreated; static bool g_quiet; // start razem z Windows: ikony ws
 static void tray(DWORD op) { // ikona przy zegarze
     NOTIFYICONDATAW n = { sizeof n }; n.hWnd = g_main; n.uID = 1; n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; n.uCallbackMessage = WM_TRAY; n.hIcon = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED); lstrcpynW(n.szTip, APPNAME, 128); Shell_NotifyIconW(op, &n); }
 static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    if (m == g_tbCreated && m) { if (g_s.icon) tray(NIM_ADD); SetEvent(g_bev); return 0; }
+    if (m == g_tbCreated && m) { if (g_s.icon) tray(NIM_ADD); for (auto& x : g_wins) if (x.hidden) winTray(NIM_ADD, x); SetEvent(g_bev); return 0; }
     switch (m) {
-    case WM_HOTKEY: case WM_RADIAL: if (m == WM_HOTKEY && !active()) return 0; radialShow(); return 0;
+    case WM_WINMENU: winMenu((HWND)w); return 0; case WM_ENDSESSION: if (w) winRestoreAll(); return 0;
+    case WM_HOTKEY: if (w == 2) { if (active() && !game()) { radialHide(); winMenu(GetForegroundWindow()); } return 0; } [[fallthrough]]; case WM_RADIAL: if (m == WM_HOTKEY && !active()) return 0; radialShow(); return 0;
     case WM_TOGGLE: radialHide(); if (g_classic) { EndMenu(); return 0; } if (g_popup) { EndMenu(); hideMenu(); return 0; } if (IsWindowVisible(g_menu)) hideMenu(); else showMenu(w == 1, { GET_X_LPARAM(l), GET_Y_LPARAM(l) }, false); return 0;
     case WM_REMOTE: if (g_classic || g_popup) { EndMenu(); SetTimer(h, 10 + (UINT)w, 50, 0); return 0; } if (w == 1) openSettings(); else if (w == 2) DestroyWindow(h); else if (w == 3) radialShow(); else PostMessageW(h, WM_TOGGLE, 0, 0); return 0;
     case WM_CATALOG: { auto* p = (std::shared_ptr<Catalog>*)l; if (g_classic || g_popup) { SetTimer(h, 1, 300, 0); static std::shared_ptr<Catalog> hold; hold = *p; delete p; SetPropW(h, L"cat", (HANDLE)&hold); return 0; }
@@ -1048,15 +1129,15 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         for (auto& q : PLACES) getIcon(q.icon ? q.icon : q.cmd, S(20));
         getIcon(known(FOLDERID_Windows), S(20)); if (g_quiet) SetTimer(h, 2, 30000, 0); else for (auto& a : g_cat->apps) getIcon(iconPath(a), S(20));
         if (IsWindowVisible(g_menu)) rebuild(true); return 0; }
-    case WM_TIMER: if (w == 2) { KillTimer(h, 2); g_quiet = false; if (g_cat) for (auto& a : g_cat->apps) getIcon(iconPath(a), S(20)); return 0; } if (w >= 10) { KillTimer(h, w); PostMessageW(h, WM_REMOTE, w - 10, 0); return 0; } if (!g_classic && !g_popup) { KillTimer(h, 1); auto* s = (std::shared_ptr<Catalog>*)GetPropW(h, L"cat"); if (s && *s) { auto* p = new std::shared_ptr<Catalog>(*s); s->reset(); SendMessageW(h, WM_CATALOG, 0, (LPARAM)p); } } return 0;
+    case WM_TIMER: if (w == 3) { winPrune(); return 0; } if (w == 2) { KillTimer(h, 2); g_quiet = false; if (g_cat) for (auto& a : g_cat->apps) getIcon(iconPath(a), S(20)); return 0; } if (w >= 10) { KillTimer(h, w); PostMessageW(h, WM_REMOTE, w - 10, 0); return 0; } if (!g_classic && !g_popup) { KillTimer(h, 1); auto* s = (std::shared_ptr<Catalog>*)GetPropW(h, L"cat"); if (s && *s) { auto* p = new std::shared_ptr<Catalog>(*s); s->reset(); SendMessageW(h, WM_CATALOG, 0, (LPARAM)p); } } return 0;
     case WM_ICON: { auto* r = (IconRes*)l; g_icons[r->key] = r->bmp; delete r; if (IsWindowVisible(g_menu)) InvalidateRect(g_menu, 0, 0); if (IsWindowVisible(g_rad)) radialDraw(); return 0; }
     case WM_RECENT: { auto* p = (std::vector<Rec>*)l; g_rec = *p; delete p; for (size_t i = 0; i < g_rec.size() && i < 15; i++) getIcon(fileIcon(g_rec[i].path), S(20)); if (IsWindowVisible(g_menu) && !g_popup && !g_q.empty()) rebuild(true); return 0; }
     case WM_AD: { auto* a = (AdRes*)l; g_adBusy = false; if (!a->ad.id.empty()) { delete g_ad.pic; g_ad = *a; } else delete a->pic; delete a; if (g_set) InvalidateRect(g_set, 0, 0); return 0; }
     case WM_INITMENUPOPUP: { auto i = g_nodeMenu.find((HMENU)w); if (i != g_nodeMenu.end() && !GetMenuItemCount((HMENU)w)) fillNode((HMENU)w, *i->second); return 0; }
     case WM_MENURBUTTONUP: { auto i = g_cmdApp.find(GetMenuItemID((HMENU)l, (int)w)); if (i != g_cmdApp.end()) { POINT p; GetCursorPos(&p); if (appMenu(g_cat->apps[i->second], p, false, TPM_RECURSE)) EndMenu(); } return 0; }
-    case WM_TRAY: if (LOWORD(l) == WM_LBUTTONUP) openSettings(); else if (LOWORD(l) == WM_RBUTTONUP) { setTheme(); HMENU k = CreatePopupMenu(); AppendMenuW(k, 0, 1, T(L"Ustawienia", L"Settings")); AppendMenuW(k, g_paused ? MF_CHECKED : 0, 2, T(L"Wstrzymaj (menu systemowe)", L"Pause (system menu)")); AppendMenuW(k, 0, 4, T(L"Prześlij uwagi", L"Send feedback")); AppendMenuW(k, MF_SEPARATOR, 0, 0); AppendMenuW(k, 0, 3, T(L"Zakończ", L"Exit")); POINT p; GetCursorPos(&p); SetForegroundWindow(h); int c = TrackPopupMenu(k, TPM_RETURNCMD | TPM_BOTTOMALIGN, p.x, p.y, 0, h, 0); DestroyMenu(k); if (c == 1) openSettings(); if (c == 2) g_paused = !g_paused; if (c == 4) feedback(); if (c == 3) DestroyWindow(h); } return 0;
+    case WM_TRAY: if (w >= 100) { if (LOWORD(l) == WM_LBUTTONUP || LOWORD(l) == WM_RBUTTONUP) { for (auto& x : g_wins) if (x.id == w) { winShow(x.h); break; } winPrune(); winSave(); } return 0; } if (LOWORD(l) == WM_LBUTTONUP) openSettings(); else if (LOWORD(l) == WM_RBUTTONUP) { setTheme(); HMENU k = CreatePopupMenu(); AppendMenuW(k, 0, 1, T(L"Ustawienia", L"Settings")); AppendMenuW(k, g_paused ? MF_CHECKED : 0, 2, T(L"Wstrzymaj (menu systemowe)", L"Pause (system menu)")); AppendMenuW(k, 0, 4, T(L"Prześlij uwagi", L"Send feedback")); AppendMenuW(k, MF_SEPARATOR, 0, 0); AppendMenuW(k, 0, 3, T(L"Zakończ", L"Exit")); POINT p; GetCursorPos(&p); SetForegroundWindow(h); int c = TrackPopupMenu(k, TPM_RETURNCMD | TPM_BOTTOMALIGN, p.x, p.y, 0, h, 0); DestroyMenu(k); if (c == 1) openSettings(); if (c == 2) g_paused = !g_paused; if (c == 4) feedback(); if (c == 3) DestroyWindow(h); } return 0;
     case WM_DISPLAYCHANGE: case WM_SETTINGCHANGE: SetEvent(g_bev); return 0;
-    case WM_DESTROY: tray(NIM_DELETE); PostQuitMessage(0); return 0;
+    case WM_DESTROY: winRestoreAll(); tray(NIM_DELETE); PostQuitMessage(0); return 0;
     } return DefWindowProcW(h, m, w, l);
 }
 // ---------- testy (MenuStart.exe /selftest plik) ----------
@@ -1082,6 +1163,13 @@ static int selftest(const ws& out) {
         auto keep = g_s.pins; g_s.pins = { L"file:C:\\Windows\\win.ini", L"dir:\\brak", L"file:C:\\Windows\\win.ini" }; auto v = radialItems(); std::set<ws> u; for (auto& x : v) u.insert(x.text); g_s.pins = keep; t(("menu kolowe: pozycje " + std::to_string(v.size())).c_str(), v.size() == RAD_N && u.size() == v.size() && v[0].text == L"win.ini"); }
     { bool all = true; for (g_lang = 2; g_lang < NLANG; g_lang++) for (auto& x : TR) if (!*T(L"", x.en)) all = false; t("tlumaczenia", all); g_lang = 2; t("niemiecki", ws(T(L"Wstecz", L"Back")) == L"Zurück"); g_lang = L_EN; }
     { auto v = parseAds("{\"n\":1,\"banners\":[{\"id\":\"start-menu\",\"titles\":{\"en\":\"x\"},\"text\":{\"en\":\"y\"}},{\"id\":\"qr\",\"platforms\":[\"windows\"],\"titles\":{\"en\":\"Q\",\"pl\":\"\\u0141\"},\"text\":{\"en\":\"t\"},\"icon\":\"https://pakersoft.com/img/a.png\"},{\"id\":\"a/../b\",\"titles\":{\"en\":\"z\"},\"text\":{}},{\"id\":\"ios\",\"platforms\":[\"linux\"],\"titles\":{\"en\":\"z\"},\"text\":{\"en\":\"z\"},\"icon\":\"http://zly.pl/a.png\"}]}"); t("pasek: filtr i jezyki", v.size() == 1 && v[0].id == "qr" && v[0].title[0] == L"Ł" && v[0].title[2] == L"Q" && v[0].icon == "img/a.png"); t("pasek: uszkodzone dane", parseAds("{\"banners\":[{\"id\":\"q").empty() && parseAds("").empty() && parseAds("[[[[[[[[[[[[[[[[[[").empty()); }
+    { // menu okna na wlasnym oknie probnym
+        HWND q = CreateWindowExW(0, L"STATIC", L"proba", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 60, 60, 500, 300, 0, 0, g_inst, 0); RECT a, b; GetWindowRect(q, &a); t("okno: na wierzchu", winTop(q, true) && isTop(q) && winTop(q, false) && !isTop(q));
+        BYTE al = 0; t("okno: przezroczystosc", winAlpha(q, 30) && GetLayeredWindowAttributes(q, 0, &al, 0) && al == 178 && winAlpha(q, 0) && !(GetWindowLongPtrW(q, GWL_EXSTYLE) & WS_EX_LAYERED));
+        bool ro = winRoll(q, true); GetWindowRect(q, &b); int lo = b.bottom - b.top; winRoll(q, false); GetWindowRect(q, &b); t(("okno: zwijanie do " + std::to_string(lo)).c_str(), ro && lo < 90 && EqualRect(&a, &b)); ShowWindow(q, SW_MAXIMIZE); ro = winRoll(q, true) && !IsZoomed(q); winRoll(q, false); t("okno: zwijanie zmaksymalizowanego", ro && IsZoomed(q)); ShowWindow(q, SW_RESTORE);
+        t("okno: blokada krzyzyka", winLock(q, true) && (GetMenuState(GetSystemMenu(q, FALSE), SC_CLOSE, MF_BYCOMMAND) & MF_GRAYED) && winLock(q, false) && !(GetMenuState(GetSystemMenu(q, FALSE), SC_CLOSE, MF_BYCOMMAND) & MF_GRAYED));
+        bool hi = winHide(q) && !IsWindowVisible(q); winSave(); g_wins.clear(); winRecover(); t("okno: schowane wraca po awarii", hi && IsWindowVisible(q) && !PathFileExistsW(winFile().c_str())); DestroyWindow(q);
+        RECT m = mapRect({ 100, 100, 900, 700 }, { 0, 0, 1920, 1040 }, { 1920, 0, 3200, 680 }), z = mapRect({ 1800, 900, 2100, 1200 }, { 0, 0, 1920, 1040 }, { -1280, 0, 0, 1000 }); t("okno: drugi monitor", m.left >= 1920 && m.right <= 3200 && m.top >= 0 && m.bottom <= 680 && m.right - m.left == 800 && z.left >= -1280 && z.right <= 0 && z.bottom <= 1000); }
     HANDLE h = CreateFileW(out.c_str(), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0); DWORD w; WriteFile(h, o.data(), (DWORD)o.size(), &w, 0); CloseHandle(h); return bad;
 }
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
@@ -1098,7 +1186,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     g_main = CreateWindowExW(WS_EX_TOOLWINDOW, L"PakerMenuMain", APPNAME, WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); g_menu = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, L"PakerMenuWnd", APPNAME, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 10, 10, 0, 0, hi, 0);
     g_edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, g_menu, (HMENU)1, hi, 0); SendMessageW(g_edit, EM_SETLIMITTEXT, 200, 0); SetWindowSubclass(g_edit, editProc, 1, 0);
     g_rad = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, L"PakerMenuRad", APPNAME, WS_POPUP, 0, 0, 10, 10, 0, 0, hi, 0); radialKey();
-    g_quiet = bg; if (g_s.icon) tray(NIM_ADD); std::thread(iconWorker).detach(); std::thread(barWorker).detach(); std::thread(hookThread).detach(); if (!g_s.since) { g_s.since = nowFt(); if (!g_s.first) saveCfg(); } startScan(); startRecent(); if (set || (first && !bg)) openSettings();
+    g_quiet = bg; winRecover(); if (g_s.icon) tray(NIM_ADD); std::thread(iconWorker).detach(); std::thread(barWorker).detach(); std::thread(hookThread).detach(); if (!g_s.since) { g_s.since = nowFt(); if (!g_s.first) saveCfg(); } startScan(); startRecent(); if (set || (first && !bg)) openSettings();
     MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); } saveCfg(); if (g_hk) UnhookWindowsHookEx(g_hk); if (g_hm) UnhookWindowsHookEx(g_hm);
     TerminateProcess(GetCurrentProcess(), 0); return 0; // watki pomocnicze nie maja nic do zapisania; bez czekania na biblioteki COM
 }

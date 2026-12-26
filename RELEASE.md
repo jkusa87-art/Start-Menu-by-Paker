@@ -1,5 +1,5 @@
-## 0.6.0
+## 0.7.0 (wersja testowa)
 
-Nowe: menu kołowe. Win + Alt + Q albo środkowy przycisk myszy na przycisku Start otwiera wokół kursora 8 pierwszych przypiętych programów, plików i folderów. Wystarczy ruszyć mysz w stronę wybranego i kliknąć; działają też klawisze 1–8 i strzałki. Wyłączysz je w Ustawieniach programu.
+Nowe: menu okna. Win + Alt + W działa na oknie, z którego właśnie korzystasz: zawsze na wierzchu, przezroczystość, zwijanie do paska tytułu, chowanie przy zegarze, przenoszenie na drugi monitor i blokada przycisku zamykania. To samo otwiera prawy przycisk myszy w menu kołowym. Schowane okna wracają po zamknięciu programu. Nie działa na oknach programów uruchomionych jako administrator, a programy z własnym paskiem tytułu (np. przeglądarki) mogą pomijać blokadę zamykania. Wyłączysz je w Ustawieniach programu.
 
-New: radial menu. Win + Alt + Q or a middle click on the Start button opens the first 8 pinned programs, files and folders around the cursor. Move the mouse towards one and click; keys 1–8 and arrows work too. You can turn it off in Program settings.
+New (test version): window menu. Win + Alt + W acts on the window you are using: always on top, transparency, roll up to the title bar, hide near the clock, move to the other monitor and block the close button. A right-click in the radial menu opens it too. Hidden windows return when the program closes. It does not work on windows running as administrator, and programs that draw their own title bar (such as browsers) may ignore the close button block. You can turn it off in Program settings.
