@@ -817,7 +817,7 @@ static std::vector<Opt>& opts() {
         { L"Rozmiar menu", L"Menu size", &g_s.size, { { L"Zwykły", L"Normal" },{ L"Duży", L"Big" } } },
         { L"Położenie", L"Position", &g_s.pos, { { L"Przy Start", L"At Start" },{ L"Po lewej", L"Left" } } }, { L"Ikony na głównej liście", L"Main list icons", &g_s.big, { { L"Małe", L"Small" },{ L"Duże", L"Large" } } },
         { L"Otwieraj klawiszem Windows", L"Open with the Windows key", &g_s.winKey, {} }, { L"Otwieraj przyciskiem Start", L"Open with the Start button", &g_s.click, {} }, { L"Pokazuj często używane", L"Show frequently used", &g_s.frequent, {} },
-        { L"Pokazuj aplikacje ze Sklepu", L"Show Store apps", &g_s.store, {} }, { L"Zaczynaj od pełnej listy", L"Open on All programs", &g_s.allFirst, {} }, { L"Uruchamiaj razem z Windows", L"Start with Windows", 0, {} }, { L"Ikona przy zegarze", L"Icon near the clock", &g_s.icon, {} }, { L"Menu kołowe (Win + Alt + Q)", L"Radial menu (Win + Alt + Q)", &g_s.radial, {} }, { L"Menu okna (Win + Alt + W)", L"Window menu (Win + Alt + W)", &g_s.winMenu, {} } }; return o;
+        { L"Pokazuj aplikacje ze Sklepu", L"Show Store apps", &g_s.store, {} }, { L"Zaczynaj od pełnej listy", L"Open on All programs", &g_s.allFirst, {} }, { L"Uruchamiaj razem z Windows", L"Start with Windows", 0, {} }, { L"Ikona przy zegarze", L"Icon near the clock", &g_s.icon, {} }, { L"Menu kołowe (Win + Alt + Q)", L"Radial menu (Win + Alt + Q)", &g_s.radial, {} }, { L"Menu okna (Win + Alt + O)", L"Window menu (Win + Alt + O)", &g_s.winMenu, {} } }; return o;
 }
 // Pasek rodziny Paker: lista z pakersoft.com, pobierana tylko po otwarciu ustawien
 struct Js { int t = 0; std::string s; std::vector<Js> a; std::vector<std::pair<std::string, Js>> o; const Js* get(const char* k) const { for (auto& x : o) if (x.first == k) return &x.second; return 0; } };
@@ -934,7 +934,7 @@ static void paintSet(HDC dc, RECT rc) {
     SelectObject(dc, GetStockObject(SYSTEM_FONT)); for (HFONT x : { f,b,s,sb }) DeleteObject(x); g_k = k;
 }
 static void tray(DWORD op);
-static void radialKey() { UnregisterHotKey(g_main, 1); if (g_s.radial) RegisterHotKey(g_main, 1, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'Q'); UnregisterHotKey(g_main, 2); if (g_s.winMenu) RegisterHotKey(g_main, 2, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'W'); }
+static void radialKey() { UnregisterHotKey(g_main, 1); if (g_s.radial) RegisterHotKey(g_main, 1, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'Q'); UnregisterHotKey(g_main, 2); if (g_s.winMenu) RegisterHotKey(g_main, 2, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'O') /* W zajmuje Windows */; }
 static void setLang() { g_lang = g_s.lang ? g_s.lang - 1 : sysLang(); }
 static void pickPower(const Ctl& c) {
     HMENU m = CreatePopupMenu(); for (int a : { P_OFF, P_RESTART, P_SLEEP, P_HIB, P_LOCK, P_LOGOFF }) if (a != P_HIB || IsPwrHibernateAllowed()) AppendMenuW(m, g_s.pwr == a ? MF_CHECKED : 0, a, actName(a));
@@ -972,7 +972,7 @@ static void openSettings() {
     BOOL dk = g_t.dark; DwmSetWindowAttribute(g_set, 20, &dk, 4); UINT d = GetDpiForWindow(g_set); fitSet(g_set, d ? d : 96, true); ShowWindow(g_set, SW_SHOW); toFront(g_set); loadAd();
 }
 
-// ---------- menu okna (Win + Alt + W): na wierzchu, przezroczystosc, zwijanie, chowanie, drugi monitor, blokada krzyzyka ----------
+// ---------- menu okna (Win + Alt + O): na wierzchu, przezroczystosc, zwijanie, chowanie, drugi monitor, blokada krzyzyka ----------
 // Zwykle wywolania systemu z naszego procesu, bez wstrzykiwania kodu. Okna programow uruchomionych jako administrator sa poza zasiegiem.
 struct Win { HWND h = 0; DWORD pid = 0; bool topSet = false, rolled = false, zoomed = false, locked = false, hidden = false, alphaSet = false, layered0 = false; int pct = 0, fullH = 0; UINT id = 0; };
 static std::vector<Win> g_wins; static UINT g_winId = 100; static HWND g_prevFg;
