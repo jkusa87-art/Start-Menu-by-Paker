@@ -20,6 +20,9 @@
 #include <powrprof.h>
 #include <uiautomationclient.h>
 #include <winhttp.h>
+#include <mmsystem.h>
+#include <mmdeviceapi.h>
+#include <endpointvolume.h>
 #include <sddl.h>
 #include <algorithm>
 using std::min; using std::max;
@@ -37,8 +40,9 @@ using std::min; using std::max;
 #include <functional>
 #include <unordered_map>
 #include <cstdio>
+#include <climits>
 typedef std::wstring ws;
-#define VER L"0.7.0"
+#define VER L"0.8.0"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -58,7 +62,7 @@ static const wchar_t* T(const wchar_t* pl, const wchar_t* en) {
 static int sysLang() { switch (PRIMARYLANGID(GetUserDefaultUILanguage())) { case LANG_POLISH: return 0; case LANG_GERMAN: return 2; case LANG_FRENCH: return 3; case LANG_SPANISH: return 4; case LANG_ITALIAN: return 5; case LANG_PORTUGUESE: return 6; case LANG_DUTCH: return 7; case LANG_CZECH: return 8; case LANG_SLOVAK: return 9; case LANG_UKRAINIAN: return 10; case LANG_RUSSIAN: return 11; case LANG_TURKISH: return 12; case LANG_CHINESE: return 13; } return L_EN; }
 #define APPNAME T(L"Menu Start by Paker", L"Start Menu by Paker")
 
-enum { WM_TOGGLE = WM_APP + 1, WM_CATALOG, WM_ICON, WM_TRAY, WM_REMOTE, WM_AD, WM_RECENT, WM_RADIAL, WM_WINMENU };
+enum { WM_TOGGLE = WM_APP + 1, WM_CATALOG, WM_ICON, WM_TRAY, WM_REMOTE, WM_AD, WM_RECENT, WM_RADIAL, WM_WINMENU, WM_CAPTICK };
 static const ULONG_PTR INJ = 0x50414B52;
 
 static HINSTANCE g_inst; static HWND g_main, g_menu, g_edit, g_set;
@@ -66,8 +70,8 @@ static std::atomic<bool> g_paused{ false };
 
 // ---------- ustawienia ----------
 struct Settings {
-    std::atomic<int> style{ 0 }, theme{ 0 }, pos{ 0 }, big{ 1 }, winKey{ 1 }, click{ 1 }, frequent{ 1 }, store{ 1 }, size{ 0 }, allFirst{ 0 }, pwr{ 1 }, icon{ 0 }, radial{ 1 }, winMenu{ 1 }; // icon: ikona przy zegarze, domyslnie ukryta
-    int lang = 0, ad = 0, autoSet = 0; // lang: 0 = jezyk systemu, dalej numer + 1; ad = ktory program na pasku
+    std::atomic<int> style{ 0 }, theme{ 0 }, pos{ 0 }, big{ 1 }, winKey{ 1 }, click{ 1 }, frequent{ 1 }, store{ 1 }, size{ 0 }, allFirst{ 0 }, pwr{ 1 }, icon{ 0 }, radial{ 1 }, winMenu{ 1 }, capsule{ 0 }; // icon: ikona przy zegarze, domyslnie ukryta
+    int capX = INT_MIN, capY = 0; /* srodek i gora kapsuly; INT_MIN = u gory na srodku */ int lang = 0, ad = 0, autoSet = 0; // lang: 0 = jezyk systemu, dalej numer + 1; ad = ktory program na pasku
     int right = 0x7FFF, cw = 0, ch = 0; ULONGLONG since = 0; // wlasny rozmiar; od kiedy oznaczac nowe programy
     std::vector<ws> pins; std::map<ws, int> runs; std::set<ws> hidden; bool first = true;
 } g_s;
@@ -85,7 +89,7 @@ static void saveCfg() {
     auto n = [&](const char* k, int v) { snprintf(b, 64, "%s=%d\n", k, v); o += b; };
     n("style", g_s.style); n("theme", g_s.theme); n("pos", g_s.pos); n("big", g_s.big); n("winkey", g_s.winKey); n("click", g_s.click);
     n("frequent", g_s.frequent); n("store", g_s.store); n("right", g_s.right); n("lang", g_s.lang); n("ad", g_s.ad);
-    n("size", g_s.size); n("cw", g_s.cw); n("ch", g_s.ch); n("allfirst", g_s.allFirst); n("power", g_s.pwr); n("auto", g_s.autoSet); n("icon", g_s.icon); n("radial", g_s.radial); n("winmenu", g_s.winMenu); o += "since=" + std::to_string(g_s.since) + "\n";
+    n("size", g_s.size); n("cw", g_s.cw); n("ch", g_s.ch); n("allfirst", g_s.allFirst); n("power", g_s.pwr); n("auto", g_s.autoSet); n("icon", g_s.icon); n("radial", g_s.radial); n("winmenu", g_s.winMenu); n("capsule", g_s.capsule); if (g_s.capX != INT_MIN) { n("capx", g_s.capX); n("capy", g_s.capY); } o += "since=" + std::to_string(g_s.since) + "\n";
     for (auto& p : g_s.pins) o += "pin=" + u8(p) + "\n";
     for (auto& p : g_s.hidden) o += "hide=" + u8(p) + "\n";
     for (auto& p : g_s.runs) { snprintf(b, 64, "run=%d|", p.second); o += b + u8(p.first) + "\n"; }
@@ -102,7 +106,7 @@ static void loadCfg() {
         size_t e = d.find('\n', p); if (e == std::string::npos) e = d.size();
         std::string l = d.substr(p, e - p); p = e + 1; size_t q = l.find('='); if (q == std::string::npos) continue;
         std::string k = l.substr(0, q), v = l.substr(q + 1); int i = atoi(v.c_str());
-        if (k == "radial") g_s.radial = i != 0; else if (k == "winmenu") g_s.winMenu = i != 0; else if (k == "style") g_s.style = i == 1; else if (k == "theme") g_s.theme = max(0, min(2, i)); else if (k == "pos") g_s.pos = i == 1; else if (k == "big") g_s.big = i != 0;
+        if (k == "capsule") g_s.capsule = i != 0; else if (k == "capx") g_s.capX = i; else if (k == "capy") g_s.capY = i; else if (k == "radial") g_s.radial = i != 0; else if (k == "winmenu") g_s.winMenu = i != 0; else if (k == "style") g_s.style = i == 1; else if (k == "theme") g_s.theme = max(0, min(2, i)); else if (k == "pos") g_s.pos = i == 1; else if (k == "big") g_s.big = i != 0;
         else if (k == "winkey") g_s.winKey = i != 0; else if (k == "click") g_s.click = i != 0; else if (k == "frequent") g_s.frequent = i != 0; else if (k == "store") g_s.store = i != 0;
         else if (k == "size") g_s.size = max(0, min(2, i)); else if (k == "cw") g_s.cw = max(0, min(5000, i)); else if (k == "ch") g_s.ch = max(0, min(5000, i)); else if (k == "allfirst") g_s.allFirst = i != 0; else if (k == "power") g_s.pwr = i >= 1 && i <= 6 ? i : 1; else if (k == "auto") g_s.autoSet = i != 0; else if (k == "icon") g_s.icon = i != 0; else if (k == "since") g_s.since = strtoull(v.c_str(), 0, 10);
         else if (k == "right") g_s.right = i; else if (k == "lang") g_s.lang = max(0, min((int)NLANG, i)); else if (k == "ad") g_s.ad = max(0, i); else if (k == "pin") g_s.pins.push_back(u16(v)); else if (k == "hide") g_s.hidden.insert(u16(v));
@@ -817,7 +821,7 @@ static std::vector<Opt>& opts() {
         { L"Rozmiar menu", L"Menu size", &g_s.size, { { L"Zwykły", L"Normal" },{ L"Duży", L"Big" } } },
         { L"Położenie", L"Position", &g_s.pos, { { L"Przy Start", L"At Start" },{ L"Po lewej", L"Left" } } }, { L"Ikony na głównej liście", L"Main list icons", &g_s.big, { { L"Małe", L"Small" },{ L"Duże", L"Large" } } },
         { L"Otwieraj klawiszem Windows", L"Open with the Windows key", &g_s.winKey, {} }, { L"Otwieraj przyciskiem Start", L"Open with the Start button", &g_s.click, {} }, { L"Pokazuj często używane", L"Show frequently used", &g_s.frequent, {} },
-        { L"Pokazuj aplikacje ze Sklepu", L"Show Store apps", &g_s.store, {} }, { L"Zaczynaj od pełnej listy", L"Open on All programs", &g_s.allFirst, {} }, { L"Uruchamiaj razem z Windows", L"Start with Windows", 0, {} }, { L"Ikona przy zegarze", L"Icon near the clock", &g_s.icon, {} }, { L"Menu kołowe (Win + Alt + Q)", L"Radial menu (Win + Alt + Q)", &g_s.radial, {} }, { L"Menu okna (Win + Alt + O)", L"Window menu (Win + Alt + O)", &g_s.winMenu, {} } }; return o;
+        { L"Pokazuj aplikacje ze Sklepu", L"Show Store apps", &g_s.store, {} }, { L"Zaczynaj od pełnej listy", L"Open on All programs", &g_s.allFirst, {} }, { L"Uruchamiaj razem z Windows", L"Start with Windows", 0, {} }, { L"Ikona przy zegarze", L"Icon near the clock", &g_s.icon, {} }, { L"Menu kołowe (Win + Alt + Q)", L"Radial menu (Win + Alt + Q)", &g_s.radial, {} }, { L"Menu okna (Win + Alt + O)", L"Window menu (Win + Alt + O)", &g_s.winMenu, {} }, { L"Kapsuła na ekranie", L"Capsule on screen", &g_s.capsule, {} } }; return o;
 }
 // Pasek rodziny Paker: lista z pakersoft.com, pobierana tylko po otwarciu ustawien
 struct Js { int t = 0; std::string s; std::vector<Js> a; std::vector<std::pair<std::string, Js>> o; const Js* get(const char* k) const { for (auto& x : o) if (x.first == k) return &x.second; return 0; } };
@@ -933,7 +937,7 @@ static void paintSet(HDC dc, RECT rc) {
     }
     SelectObject(dc, GetStockObject(SYSTEM_FONT)); for (HFONT x : { f,b,s,sb }) DeleteObject(x); g_k = k;
 }
-static void tray(DWORD op);
+static void tray(DWORD op); static void capApply();
 static void radialKey() { UnregisterHotKey(g_main, 1); if (g_s.radial) RegisterHotKey(g_main, 1, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'Q'); UnregisterHotKey(g_main, 2); if (g_s.winMenu) RegisterHotKey(g_main, 2, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'O') /* W zajmuje Windows */; }
 static void setLang() { g_lang = g_s.lang ? g_s.lang - 1 : sysLang(); }
 static void pickPower(const Ctl& c) {
@@ -951,6 +955,7 @@ static void press(int i) {
     if (c.o == O_PLACE) g_s.right ^= 1 << c.v; else if (c.o == O_THEME) g_s.theme = c.v; else if (!o[c.o].v) setAutostart(!autostart()); else *o[c.o].v = c.v < 0 ? !*o[c.o].v : c.v;
     if (c.o < 100 && o[c.o].v == &g_s.icon) tray(g_s.icon ? NIM_ADD : NIM_DELETE);
     if (c.o < 100 && (o[c.o].v == &g_s.radial || o[c.o].v == &g_s.winMenu)) radialKey();
+    if (c.o < 100 && o[c.o].v == &g_s.capsule) capApply();
     saveCfg(); setTheme(); BOOL d = g_t.dark; DwmSetWindowAttribute(g_set, 20, &d, 4); InvalidateRect(g_set, 0, 0);
 }
 static void fitSet(HWND h, UINT dpi, bool center) { // okno zawsze miesci sie na ekranie, takze przy duzym skalowaniu
@@ -1110,6 +1115,106 @@ static LRESULT CALLBACK radProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     } return DefWindowProcW(h, m, w, l);
 }
 
+// ---------- kapsula: maly pasek z zegarem, minutnikiem, bateria i glosnoscia ----------
+static HWND g_cap; enum { C_CLOCK, C_TIMER, C_BAT, C_VOL }; struct CSeg { int kind; ws text; double x, w; };
+static std::vector<CSeg> g_cs; static int g_chov = -1; static double g_ck = 1; static ws g_csig; static const int CAP_H = 36;
+static std::atomic<int> g_vol{ -1 }, g_mut{ 0 }, g_volAdd{ 0 }, g_volMute{ 0 }; static HANDLE g_vev; // -1 = brak urzadzenia dzwiekowego
+static ULONGLONG g_tmEnd, g_tmLeft; static bool g_ring; static DWORD g_ringAt; // koniec wedlug zegara, wiec minutnik liczy takze w uspieniu; g_tmLeft = wstrzymany
+static void volWorker() { // osobny watek: zawieszona usluga dzwieku nie zatrzyma menu
+    CoInitializeEx(0, COINIT_MULTITHREADED); IMMDeviceEnumerator* en = 0; IAudioEndpointVolume* ev = 0; ws id;
+    for (;;) {
+        WaitForSingleObject(g_vev, g_s.capsule ? 1000 : INFINITE); if (!g_s.capsule) continue;
+        if (!en) CoCreateInstance(__uuidof(MMDeviceEnumerator), 0, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&en);
+        IMMDevice* d = 0; LPWSTR s = 0; if (en && SUCCEEDED(en->GetDefaultAudioEndpoint(eRender, eConsole, &d)) && SUCCEEDED(d->GetId(&s))) {
+            if (id != s || !ev) { if (ev) ev->Release(); ev = 0; id = s; d->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, 0, (void**)&ev); }
+        } else if (ev) { ev->Release(); ev = 0; id.clear(); }
+        CoTaskMemFree(s); if (d) d->Release(); int add = g_volAdd.exchange(0), flip = g_volMute.exchange(0), v = -1; BOOL mu = FALSE; float f = 0;
+        if (ev && SUCCEEDED(ev->GetMasterVolumeLevelScalar(&f)) && SUCCEEDED(ev->GetMute(&mu))) {
+            if (add) { f = max(0.f, min(1.f, f + add / 100.f)); ev->SetMasterVolumeLevelScalar(f, 0); if (mu && add > 0) ev->SetMute(mu = FALSE, 0); }
+            if (flip & 1) ev->SetMute(mu = !mu, 0); v = (int)(f * 100 + .5f);
+        } else if (ev) { ev->Release(); ev = 0; }
+        bool ch = v != g_vol || (mu != 0) != (g_mut != 0); g_vol = v; g_mut = mu != 0; if (ch) PostMessageW(g_cap, WM_CAPTICK, 0, 0);
+    }
+}
+static ws tmText(ULONGLONG ms) { ULONGLONG s = (ms + 999) / 1000; wchar_t b[24]; if (s >= 3600) swprintf(b, 24, L"%d:%02d:%02d", (int)(s / 3600), (int)(s / 60 % 60), (int)(s % 60)); else swprintf(b, 24, L"%d:%02d", (int)(s / 60), (int)(s % 60)); return b; }
+static ULONGLONG tmLeft() { if (g_tmLeft) return g_tmLeft; ULONGLONG n = nowFt(); return g_tmEnd > n ? (g_tmEnd - n) / 10000 : 0; }
+static void ringStop() { if (g_ring) { g_ring = false; PlaySoundW(0, 0, 0); } }
+static void tmSet(ULONGLONG ms) { ringStop(); g_tmLeft = 0; g_tmEnd = ms ? nowFt() + ms * 10000 : 0; }
+static std::vector<CSeg> capSegs() {
+    std::vector<CSeg> v; wchar_t a[64] = L"", b[64] = L""; GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, 0, 0, a, 64); GetDateFormatEx(u16(LCODE[g_lang]).c_str(), 0, 0, g_lang == 13 ? L"M月d日 ddd" : L"ddd d MMM", b, 64, 0); v.push_back({ C_CLOCK, ws(a) + L"  " + b, 0, 0 });
+    v.push_back({ C_TIMER, g_ring ? ws(T(L"Koniec czasu!", L"Time’s up!")) : g_tmEnd || g_tmLeft ? tmText(tmLeft()) : L"", 0, 0 });
+    SYSTEM_POWER_STATUS p; if (GetSystemPowerStatus(&p) && !(p.BatteryFlag & 128) && p.BatteryLifePercent <= 100) v.push_back({ C_BAT, std::to_wstring(p.BatteryLifePercent) + L"%", 0, 0 }); // 128: komputer bez baterii
+    int q = g_vol; if (q >= 0) v.push_back({ C_VOL, g_mut ? L"" : std::to_wstring(q) + L"%", 0, 0 }); return v;
+}
+static double capLay(std::vector<CSeg>& v, std::function<double(const ws&)> tw) { double x = 6; for (auto& s : v) { s.x = x; s.w = 20 + (s.kind == C_CLOCK ? 0 : s.kind == C_BAT ? 24 : 18) + (s.text.empty() ? 0 : tw(s.text) + (s.kind == C_CLOCK ? 0 : 6)); x += s.w; } return x + 6; }
+static POINT capPos(RECT a, int cx, int y, int w, int h) { return { max((int)a.left, min(cx - w / 2, (int)a.right - w)), max((int)a.top, min(y, (int)a.bottom - h)) }; } // srodek jest pamietany, wiec zmiana szerokosci nie przesuwa kapsuly
+static int capAt(double x) { for (size_t i = 0; i < g_cs.size(); i++) if (x >= g_cs[i].x && x < g_cs[i].x + g_cs[i].w) return (int)i; return -1; }
+static bool fullScreen(HMONITOR m) { // film albo gra na calym ekranie: kapsula znika
+    HWND f = GetForegroundWindow(); if (!f || MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST) != m || pidOf(f) == GetCurrentProcessId()) return false; wchar_t c[64] = L""; GetClassNameW(f, c, 64); for (auto x : { L"Progman", L"WorkerW", L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"Windows.UI.Core.CoreWindow", L"XamlExplorerHostIslandWindow" }) if (!wcscmp(c, x)) return false;
+    RECT r; MONITORINFO mi = { sizeof mi }; if (!GetWindowRect(f, &r) || !GetMonitorInfoW(m, &mi)) return false; RECT& a = mi.rcMonitor; if (r.left > a.left || r.top > a.top || r.right < a.right || r.bottom < a.bottom) return false;
+    return (GetWindowLongPtrW(f, GWL_STYLE) & WS_CAPTION) != WS_CAPTION || !IsZoomed(f); // zmaksymalizowane zwykle okno to nie pelny ekran
+}
+static void capDraw(bool force) {
+    using namespace Gdiplus; if (!g_cap) return; if (!g_s.capsule) { ShowWindow(g_cap, SW_HIDE); g_csig.clear(); return; }
+    MONITORINFO mi = { sizeof mi }; bool own = g_s.capX != INT_MIN; POINT at = { own ? g_s.capX : 0, own ? g_s.capY : 0 }; HMONITOR mon = MonitorFromPoint(at, own ? MONITOR_DEFAULTTONEAREST : MONITOR_DEFAULTTOPRIMARY); GetMonitorInfoW(mon, &mi); if (!own) at = { (mi.rcWork.left + mi.rcWork.right) / 2, mi.rcWork.top };
+    if (g_ring ? game() : fullScreen(mon)) { ShowWindow(g_cap, SW_HIDE); g_csig.clear(); return; }
+    auto v = capSegs(); SYSTEM_POWER_STATUS ps = {}; GetSystemPowerStatus(&ps); bool chg = ps.ACLineStatus == 1, blink = g_ring && GetTickCount() / 500 % 2; ws sig, name; for (auto& s : v) { sig += std::to_wstring(s.kind) + s.text + L"|"; if (!s.text.empty()) name += (name.empty() ? L"" : L", ") + s.text; }
+    sig += std::to_wstring(chg) + std::to_wstring(blink) + std::to_wstring(g_t.dark) + std::to_wstring(g_chov) + std::to_wstring(g_tmLeft != 0); if (!force && sig == g_csig && IsWindowVisible(g_cap)) return; g_csig = sig;
+    if (MonitorFromWindow(g_cap, MONITOR_DEFAULTTONEAREST) != mon) SetWindowPos(g_cap, 0, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); UINT d = GetDpiForWindow(g_cap); double k = g_ck = (d ? d : 96) / 96.0;
+    HDC sc = GetDC(0), dc = CreateCompatibleDC(sc); Font f(g_lang == 13 ? L"Microsoft YaHei UI" : L"Segoe UI Semibold", (REAL)(14 * k), FontStyleRegular, UnitPixel); StringFormat sf(StringFormat::GenericTypographic()); sf.SetLineAlignment(StringAlignmentCenter); sf.SetFormatFlags(sf.GetFormatFlags() | StringFormatFlagsNoWrap | StringFormatFlagsMeasureTrailingSpaces);
+    double tot; { Graphics m(sc); m.SetTextRenderingHint(TextRenderingHintAntiAlias); tot = capLay(v, [&](const ws& s) { RectF r; m.MeasureString(s.c_str(), -1, &f, PointF(0, 0), &sf, &r); return r.Width / k + 1; }); } g_cs = v;
+    int w = (int)ceil(tot * k), h = (int)(CAP_H * k + .5); BITMAPINFO bi = {}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB }; void* bits = 0; HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); if (!bm) { DeleteDC(dc); ReleaseDC(0, sc); return; }
+    { Bitmap b(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits); Graphics g(&b); g.SetSmoothingMode(SmoothingModeAntiAlias); g.SetPixelOffsetMode(PixelOffsetModeHalf); g.SetTextRenderingHint(TextRenderingHintAntiAlias); g.Clear(Color(0, 0, 0, 0));
+        auto col = [](COLORREF c, int a = 255) { return Color((BYTE)a, GetRValue(c), GetGValue(c), GetBValue(c)); }; const COLORREF OR = RGB(242, 101, 34);
+        auto pill = [&](double x, double y, double pw, double ph, Color c) { GraphicsPath p; REAL X = (REAL)(x * k), Y = (REAL)(y * k), Q = (REAL)(ph * k), W2 = (REAL)(pw * k); p.AddArc(X, Y, Q, Q, 90, 180); p.AddArc(X + W2 - Q, Y, Q, Q, 270, 180); p.CloseFigure(); SolidBrush q(c); g.FillPath(&q, &p); };
+        double fw = w / k; pill(0, 0, fw, CAP_H, col(g_t.dark ? RGB(74, 86, 108) : RGB(196, 205, 218))); pill(1, 1, fw - 2, CAP_H - 2, col(g_t.bg)); double cy = CAP_H / 2.0;
+        for (size_t i = 0; i < v.size(); i++) {
+            auto& s = v[i]; bool al = s.kind == C_TIMER && g_ring; if (al) pill(s.x, 4, s.w, CAP_H - 8, col(blink ? OR : mix(g_t.bg, OR, .3))); else if ((int)i == g_chov && s.kind != C_CLOCK) pill(s.x, 4, s.w, CAP_H - 8, col(mix(g_t.bg, g_t.accent, g_t.dark ? .28 : .14)));
+            bool low = s.kind == C_BAT && !chg && ps.BatteryLifePercent <= 20; COLORREF tc = al && blink ? RGB(0, 0, 0) : low ? newText() : g_t.text; Pen p(col(tc), (REAL)(1.6 * k)); p.SetStartCap(LineCapRound); p.SetEndCap(LineCapRound); p.SetLineJoin(LineJoinRound); SolidBrush q(col(tc)); double x = s.x + 10, tx = x; auto P = [&](double a, double c) { return PointF((REAL)(a * k), (REAL)(c * k)); };
+            if (s.kind == C_TIMER) { double cx = x + 9, my = cy + 1; g.DrawEllipse(&p, (REAL)((cx - 6.5) * k), (REAL)((my - 6.5) * k), (REAL)(13 * k), (REAL)(13 * k)); g.DrawLine(&p, P(cx - 2, my - 9), P(cx + 2, my - 9)); if (g_tmLeft) { g.DrawLine(&p, P(cx - 2, my - 2.5), P(cx - 2, my + 2.5)); g.DrawLine(&p, P(cx + 2, my - 2.5), P(cx + 2, my + 2.5)); } else { g.DrawLine(&p, P(cx, my), P(cx, my - 3.5)); g.DrawLine(&p, P(cx, my), P(cx + 2.5, my)); } tx += 24; }
+            if (s.kind == C_BAT) { g.DrawRectangle(&p, (REAL)((x + 1) * k), (REAL)((cy - 5.5) * k), (REAL)(18 * k), (REAL)(11 * k)); g.FillRectangle(&q, (REAL)((x + 20.5) * k), (REAL)((cy - 2) * k), (REAL)(2 * k), (REAL)(4 * k)); if (chg) { PointF z[] = { P(x + 11.5, cy - 4.5), P(x + 6.5, cy + .8), P(x + 9.6, cy + .8), P(x + 8.5, cy + 4.5), P(x + 13.5, cy - .8), P(x + 10.4, cy - .8) }; g.FillPolygon(&q, z, 6); } else g.FillRectangle(&q, (REAL)((x + 3) * k), (REAL)((cy - 3.5) * k), (REAL)(14 * ps.BatteryLifePercent / 100.0 * k), (REAL)(7 * k)); tx += 30; }
+            if (s.kind == C_VOL) { PointF z[] = { P(x + 1, cy - 2.5), P(x + 4, cy - 2.5), P(x + 8, cy - 6), P(x + 8, cy + 6), P(x + 4, cy + 2.5), P(x + 1, cy + 2.5) }; g.FillPolygon(&q, z, 6); g.DrawPolygon(&p, z, 6); if (g_mut) { g.DrawLine(&p, P(x + 11.5, cy - 2.5), P(x + 16.5, cy + 2.5)); g.DrawLine(&p, P(x + 16.5, cy - 2.5), P(x + 11.5, cy + 2.5)); } else for (int n = 0; n < (g_vol > 50 ? 2 : g_vol > 0 ? 1 : 0); n++) { double r = 3.5 + n * 4; g.DrawArc(&p, (REAL)((x + 9 - r) * k), (REAL)((cy - r) * k), (REAL)(2 * r * k), (REAL)(2 * r * k), -45, 90); } tx += 24; }
+            if (!s.text.empty()) g.DrawString(s.text.c_str(), -1, &f, RectF((REAL)(tx * k), 0, (REAL)((s.w + 20) * k), (REAL)h), &sf, &q);
+        } }
+    POINT pos = capPos(mi.rcWork, at.x, at.y, w, h), zero = {}; SIZE sz = { w, h }; BLENDFUNCTION bf = { AC_SRC_OVER, 0, 245, AC_SRC_ALPHA }; HGDIOBJ o = SelectObject(dc, bm); UpdateLayeredWindow(g_cap, sc, &pos, &sz, dc, &zero, 0, &bf, ULW_ALPHA); SelectObject(dc, o); DeleteObject(bm); DeleteDC(dc); ReleaseDC(0, sc);
+    SetWindowTextW(g_cap, name.c_str()); if (!IsWindowVisible(g_cap)) SetWindowPos(g_cap, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+static void capTick() {
+    if (g_tmEnd && !g_tmLeft && nowFt() >= g_tmEnd) { g_tmEnd = 0; g_ring = true; g_ringAt = GetTickCount(); ws s = known(FOLDERID_Windows) + L"\\Media\\Alarm01.wav"; if (!PlaySoundW(s.c_str(), 0, SND_FILENAME | SND_ASYNC | SND_LOOP | SND_NODEFAULT)) MessageBeep(MB_ICONWARNING); }
+    if (g_ring && g_ringAt && GetTickCount() - g_ringAt > 30000) { PlaySoundW(0, 0, 0); g_ringAt = 0; } // dzwiek milknie po pol minuty, napis zostaje do klikniecia
+    static int cur = 0; int want = !g_s.capsule ? 0 : g_ring || (g_tmEnd && !g_tmLeft) ? 250 : 1000; if (want != cur) { cur = want; if (want) SetTimer(g_cap, 1, want, 0); else KillTimer(g_cap, 1); }
+    capDraw(false);
+}
+static void capApply() { if (!g_s.capsule) tmSet(0); SetEvent(g_vev); capTick(); }
+static int capPopup(HMENU m) { // jak w menu okna: menu potrzebuje okna na wierzchu
+    RECT r; GetWindowRect(g_cap, &r); POINT p; GetCursorPos(&p); MONITORINFO mi = { sizeof mi }; GetMonitorInfoW(MonitorFromWindow(g_cap, MONITOR_DEFAULTTONEAREST), &mi); bool up = r.bottom > (mi.rcWork.top + mi.rcWork.bottom) / 2; HWND was = GetForegroundWindow();
+    g_classic = true; SetWindowPos(g_main, HWND_TOPMOST, p.x, p.y, 1, 1, SWP_SHOWWINDOW); toFront(g_main); int c = TrackPopupMenuEx(m, TPM_RETURNCMD | (up ? TPM_BOTTOMALIGN : 0), p.x, up ? r.top : r.bottom, g_main, 0); g_classic = false; ShowWindow(g_main, SW_HIDE); PostMessageW(g_main, WM_NULL, 0, 0); DestroyMenu(m); if (was && IsWindow(was)) SetForegroundWindow(was); return c;
+}
+static void capTimer() {
+    if (g_ring) { ringStop(); capTick(); return; } if (g_classic || g_popup) { EndMenu(); return; } setTheme(); enum { PAUSE = 1000, MORE, STOP }; HMENU m = CreatePopupMenu();
+    if (g_tmEnd || g_tmLeft) { AppendMenuW(m, 0, PAUSE, g_tmLeft ? T(L"Wznów minutnik", L"Resume timer") : T(L"Wstrzymaj minutnik", L"Pause timer")); AppendMenuW(m, 0, MORE, T(L"Dodaj 5 minut", L"Add 5 minutes")); AppendMenuW(m, 0, STOP, T(L"Zatrzymaj minutnik", L"Stop timer")); }
+    else for (int i : { 1, 3, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120 }) AppendMenuW(m, 0, i, (std::to_wstring(i) + T(L" min", L" min")).c_str());
+    int c = capPopup(m); if (!c) return; ULONGLONG l = tmLeft(); bool ran = g_tmEnd || g_tmLeft;
+    if (c == STOP) tmSet(0); else if (c < PAUSE) tmSet(c * 60000ULL); else if (!ran) return; /* czas skonczyl sie przy otwartym menu */ else if (c == PAUSE) { if (g_tmLeft) tmSet(l); else { g_tmLeft = max(1ULL, l); g_tmEnd = 0; } } else if (g_tmLeft) g_tmLeft += 300000; else g_tmEnd += 300000ULL * 10000; capTick();
+}
+static LRESULT CALLBACK capProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    static POINT dn0; static int ox, oy; static bool down, drag; static int wheel;
+    switch (m) {
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE; case WM_TIMER: case WM_CAPTICK: capTick(); return 0; case WM_DPICHANGED: return 0; case WM_CLOSE: return 0;
+    case WM_LBUTTONDOWN: { GetCursorPos(&dn0); RECT r; GetWindowRect(h, &r); ox = (r.left + r.right) / 2 - dn0.x; oy = r.top - dn0.y; down = true; drag = false; SetCapture(h); return 0; }
+    case WM_MOUSEMOVE: { POINT p; GetCursorPos(&p); if (down) { if (!drag && abs(p.x - dn0.x) < 5 && abs(p.y - dn0.y) < 5) return 0; drag = true; g_s.capX = p.x + ox; g_s.capY = p.y + oy; g_chov = -1; capDraw(true); return 0; }
+        TRACKMOUSEEVENT t = { sizeof t, TME_LEAVE, h, 0 }; TrackMouseEvent(&t); int i = capAt(GET_X_LPARAM(l) / g_ck); if (i != g_chov) { g_chov = i; capDraw(false); } return 0; }
+    case WM_MOUSELEAVE: g_chov = -1; capDraw(false); return 0; case WM_CAPTURECHANGED: down = false; return 0;
+    case WM_LBUTTONUP: { if (!down) return 0; bool dr = drag; down = drag = false; ReleaseCapture();
+        if (dr) { // tuz przy krawedzi przykleja sie do niej
+            RECT r; GetWindowRect(h, &r); MONITORINFO mi = { sizeof mi }; GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mi); RECT a = mi.rcWork; int e = (int)(14 * g_ck), hw = (r.right - r.left) / 2, x = (r.left + r.right) / 2, y = r.top; if (r.left - a.left < e) x = a.left + hw; else if (a.right - r.right < e) x = a.right - hw; else if (abs(x - (a.left + a.right) / 2) < e) x = (a.left + a.right) / 2; if (y - a.top < e) y = a.top; else if (a.bottom - r.bottom < e) y = a.bottom - (r.bottom - r.top);
+            g_s.capX = x; g_s.capY = y; saveCfg(); capDraw(true); return 0; }
+        int i = capAt(GET_X_LPARAM(l) / g_ck); if (i < 0) return 0; int kd = g_cs[i].kind; if (kd == C_TIMER) capTimer(); else if (kd == C_BAT) run(L"ms-settings:powersleep"); else if (kd == C_VOL) { g_volMute++; SetEvent(g_vev); } return 0; }
+    case WM_MOUSEWHEEL: { wheel += GET_WHEEL_DELTA_WPARAM(w); int n = wheel / WHEEL_DELTA; wheel -= n * WHEEL_DELTA; if (n) { g_volAdd += n * 2; SetEvent(g_vev); } return 0; }
+    case WM_RBUTTONUP: { if (g_classic || g_popup) { EndMenu(); return 0; } setTheme(); HMENU q = CreatePopupMenu(); AppendMenuW(q, 0, 1, T(L"Ustawienia", L"Settings")); AppendMenuW(q, 0, 2, T(L"Wyłącz kapsułę", L"Turn off capsule")); int c = capPopup(q); if (c == 1) openSettings(); if (c == 2) { g_s.capsule = 0; saveCfg(); capApply(); if (g_set) InvalidateRect(g_set, 0, 0); } return 0; }
+    } return DefWindowProcW(h, m, w, l);
+}
+
 // ---------- okno glowne (ukryte) ----------
 static UINT g_tbCreated; static bool g_quiet; // start razem z Windows: ikony wszystkich programow dopiero po chwili, zeby nie spowalniac logowania
 static void tray(DWORD op) { // ikona przy zegarze
@@ -1136,7 +1241,7 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_INITMENUPOPUP: { auto i = g_nodeMenu.find((HMENU)w); if (i != g_nodeMenu.end() && !GetMenuItemCount((HMENU)w)) fillNode((HMENU)w, *i->second); return 0; }
     case WM_MENURBUTTONUP: { auto i = g_cmdApp.find(GetMenuItemID((HMENU)l, (int)w)); if (i != g_cmdApp.end()) { POINT p; GetCursorPos(&p); if (appMenu(g_cat->apps[i->second], p, false, TPM_RECURSE)) EndMenu(); } return 0; }
     case WM_TRAY: if (w >= 100) { if (LOWORD(l) == WM_LBUTTONUP || LOWORD(l) == WM_RBUTTONUP) { for (auto& x : g_wins) if (x.id == w) { winShow(x.h); break; } winPrune(); winSave(); } return 0; } if (LOWORD(l) == WM_LBUTTONUP) openSettings(); else if (LOWORD(l) == WM_RBUTTONUP) { setTheme(); HMENU k = CreatePopupMenu(); AppendMenuW(k, 0, 1, T(L"Ustawienia", L"Settings")); AppendMenuW(k, g_paused ? MF_CHECKED : 0, 2, T(L"Wstrzymaj (menu systemowe)", L"Pause (system menu)")); AppendMenuW(k, 0, 4, T(L"Prześlij uwagi", L"Send feedback")); AppendMenuW(k, MF_SEPARATOR, 0, 0); AppendMenuW(k, 0, 3, T(L"Zakończ", L"Exit")); POINT p; GetCursorPos(&p); SetForegroundWindow(h); int c = TrackPopupMenu(k, TPM_RETURNCMD | TPM_BOTTOMALIGN, p.x, p.y, 0, h, 0); DestroyMenu(k); if (c == 1) openSettings(); if (c == 2) g_paused = !g_paused; if (c == 4) feedback(); if (c == 3) DestroyWindow(h); } return 0;
-    case WM_DISPLAYCHANGE: case WM_SETTINGCHANGE: SetEvent(g_bev); return 0;
+    case WM_DISPLAYCHANGE: case WM_SETTINGCHANGE: SetEvent(g_bev); if (g_s.capsule) { setTheme(); capDraw(true); } return 0;
     case WM_DESTROY: winRestoreAll(); tray(NIM_DELETE); PostQuitMessage(0); return 0;
     } return DefWindowProcW(h, m, w, l);
 }
@@ -1170,6 +1275,10 @@ static int selftest(const ws& out) {
         t("okno: blokada krzyzyka", winLock(q, true) && (GetMenuState(GetSystemMenu(q, FALSE), SC_CLOSE, MF_BYCOMMAND) & MF_GRAYED) && winLock(q, false) && !(GetMenuState(GetSystemMenu(q, FALSE), SC_CLOSE, MF_BYCOMMAND) & MF_GRAYED));
         bool hi = winHide(q) && !IsWindowVisible(q); winSave(); g_wins.clear(); winRecover(); t("okno: schowane wraca po awarii", hi && IsWindowVisible(q) && !PathFileExistsW(winFile().c_str())); DestroyWindow(q);
         RECT m = mapRect({ 100, 100, 900, 700 }, { 0, 0, 1920, 1040 }, { 1920, 0, 3200, 680 }), z = mapRect({ 1800, 900, 2100, 1200 }, { 0, 0, 1920, 1040 }, { -1280, 0, 0, 1000 }); t("okno: drugi monitor", m.left >= 1920 && m.right <= 3200 && m.top >= 0 && m.bottom <= 680 && m.right - m.left == 800 && z.left >= -1280 && z.right <= 0 && z.bottom <= 1000); }
+    { // kapsula: czas, uklad i miejsce na ekranie
+        t("kapsula: zapis czasu", tmText(60000) == L"1:00" && tmText(59001) == L"1:00" && tmText(500) == L"0:01" && tmText(0) == L"0:00" && tmText(5400000) == L"1:30:00"); tmSet(120000); ULONGLONG a = tmLeft(); tmSet(0); t("kapsula: minutnik", a > 119000 && a <= 120000 && !tmLeft());
+        auto v = capSegs(); double tot = capLay(v, [](const ws& s) { return s.size() * 7.0; }); bool ok = v.size() >= 2 && v[0].kind == C_CLOCK && v[0].text.size() > 6; for (size_t i = 0; i < v.size(); i++) ok = ok && v[i].w > 20 && v[i].x + v[i].w <= tot && (!i || v[i].x >= v[i - 1].x + v[i - 1].w); g_cs = v; ok = ok && capAt(v[1].x + 3) == 1 && capAt(0) == -1; g_cs.clear(); t("kapsula: uklad", ok);
+        POINT q = capPos({ 0, 0, 1920, 1040 }, 1900, 2000, 300, 36), z = capPos({ -1280, 0, 0, 1000 }, -5000, -9, 300, 36); t("kapsula: zawsze na ekranie", q.x == 1620 && q.y == 1004 && z.x == -1280 && z.y == 0); }
     HANDLE h = CreateFileW(out.c_str(), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0); DWORD w; WriteFile(h, o.data(), (DWORD)o.size(), &w, 0); CloseHandle(h); return bad;
 }
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
@@ -1181,11 +1290,12 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
         DWORD wr = WaitForSingleObject(mx, 8000); if (wr != WAIT_OBJECT_0 && wr != WAIT_ABANDONED) return 0; } // poprzednia kopia wlasnie sie zamyka
     if (ex) return 0;
     CoInitializeEx(0, COINIT_APARTMENTTHREADED); Gdiplus::GdiplusStartupInput gi; ULONG_PTR gt; Gdiplus::GdiplusStartup(&gt, &gi, 0); INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_STANDARD_CLASSES }; InitCommonControlsEx(&ic); loadCfg(); if (force) g_s.lang = force; setLang(); bool first = g_s.first; if (!g_s.autoSet) { setAutostart(true); g_s.autoSet = 1; if (!first) saveCfg(); } else if (autostart()) setAutostart(true); /* domyślnie razem z Windows; później decyduje użytkownik, a ścieżka jest odświeżana */ setScale(GetDpiForSystem()); setTheme();
-    WNDCLASSEXW c = { sizeof c }; c.hInstance = hi; c.hCursor = LoadCursor(0, IDC_ARROW); c.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); c.lpfnWndProc = mainProc; c.lpszClassName = L"PakerMenuMain"; RegisterClassExW(&c); c.lpfnWndProc = setProc; c.lpszClassName = L"PakerMenuSet"; RegisterClassExW(&c); c.lpfnWndProc = menuProc; c.lpszClassName = L"PakerMenuWnd"; c.style = CS_DROPSHADOW; RegisterClassExW(&c); c.lpfnWndProc = radProc; c.lpszClassName = L"PakerMenuRad"; c.style = 0; RegisterClassExW(&c);
+    WNDCLASSEXW c = { sizeof c }; c.hInstance = hi; c.hCursor = LoadCursor(0, IDC_ARROW); c.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); c.lpfnWndProc = mainProc; c.lpszClassName = L"PakerMenuMain"; RegisterClassExW(&c); c.lpfnWndProc = setProc; c.lpszClassName = L"PakerMenuSet"; RegisterClassExW(&c); c.lpfnWndProc = menuProc; c.lpszClassName = L"PakerMenuWnd"; c.style = CS_DROPSHADOW; RegisterClassExW(&c); c.lpfnWndProc = radProc; c.lpszClassName = L"PakerMenuRad"; c.style = 0; RegisterClassExW(&c); c.lpfnWndProc = capProc; c.lpszClassName = L"PakerMenuCap"; RegisterClassExW(&c);
     g_tbCreated = RegisterWindowMessageW(L"TaskbarCreated"); g_bev = CreateEventW(0, 0, 0, 0);
     g_main = CreateWindowExW(WS_EX_TOOLWINDOW, L"PakerMenuMain", APPNAME, WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); g_menu = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, L"PakerMenuWnd", APPNAME, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 10, 10, 0, 0, hi, 0);
     g_edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, g_menu, (HMENU)1, hi, 0); SendMessageW(g_edit, EM_SETLIMITTEXT, 200, 0); SetWindowSubclass(g_edit, editProc, 1, 0);
     g_rad = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, L"PakerMenuRad", APPNAME, WS_POPUP, 0, 0, 10, 10, 0, 0, hi, 0); radialKey();
+    g_vev = CreateEventW(0, 0, 0, 0); g_cap = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_NOACTIVATE, L"PakerMenuCap", APPNAME, WS_POPUP, 0, 0, 10, 10, 0, 0, hi, 0); std::thread(volWorker).detach(); capApply();
     g_quiet = bg; winRecover(); if (g_s.icon) tray(NIM_ADD); std::thread(iconWorker).detach(); std::thread(barWorker).detach(); std::thread(hookThread).detach(); if (!g_s.since) { g_s.since = nowFt(); if (!g_s.first) saveCfg(); } startScan(); startRecent(); if (set || (first && !bg)) openSettings();
     MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); } saveCfg(); if (g_hk) UnhookWindowsHookEx(g_hk); if (g_hm) UnhookWindowsHookEx(g_hm);
     TerminateProcess(GetCurrentProcess(), 0); return 0; // watki pomocnicze nie maja nic do zapisania; bez czekania na biblioteki COM
