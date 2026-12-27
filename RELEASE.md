@@ -1,5 +1,5 @@
-## 0.8.0 (wersja testowa)
+## 0.8.1 (wersja testowa)
 
-Nowe: kapsuła, czyli mały pasek z zegarem, minutnikiem, baterią i głośnością. Włączysz ją w Ustawieniach programu („Kapsuła na ekranie”), na początku jest wyłączona. Kliknięcie minutnika pokazuje listę czasów, kółko myszy zmienia głośność, a kliknięcie głośnika ją wycisza. Kapsułę przesuwa się myszą w dowolne miejsce; znika przy filmach i grach na pełnym ekranie.
+W ustawieniach jest przycisk „Jak to działa”. Otwiera krótką, animowaną instrukcję programu w Twoim języku (potrzebny jest internet).
 
-New (test version): the capsule, a small bar with a clock, timer, battery and volume. Turn it on in Program settings (“Capsule on screen”); it is off by default. Click the timer for a list of times, use the mouse wheel to change the volume and click the speaker to mute. Drag the capsule anywhere; it hides during full-screen videos and games.
+Settings now have a “How it works” button. It opens a short animated guide to the program in your language (internet required).

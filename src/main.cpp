@@ -42,7 +42,7 @@ using std::min; using std::max;
 #include <cstdio>
 #include <climits>
 typedef std::wstring ws;
-#define VER L"0.8.0"
+#define VER L"0.8.1"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -871,13 +871,13 @@ static void loadAd() { // jeden program na otwarcie ustawien, bez animacji
         auto* r = new AdRes{ {}, 0 }; if (!v.empty()) { r->ad = v[turn % v.size()]; std::string p; if (!r->ad.icon.empty() && download(L"/" + u16(r->ad.icon), 200000, p)) if (IStream* s = SHCreateMemStream((const BYTE*)p.data(), (UINT)p.size())) { std::unique_ptr<Gdiplus::Bitmap> b(Gdiplus::Bitmap::FromStream(s)); if (b && b->GetLastStatus() == Gdiplus::Ok && b->GetWidth() <= 1024 && b->GetHeight() <= 1024) r->pic = b->Clone(0, 0, b->GetWidth(), b->GetHeight(), PixelFormat32bppARGB); s->Release(); } }
         CoUninitialize(); if (!PostMessageW(g_main, WM_AD, 0, (LPARAM)r)) { delete r->pic; delete r; } }).detach();
 }
-struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 758, NCH = 5; enum { O_THEMEROW = 1, O_PLACE = 100, O_PWR = 250, O_AD = 300, O_FEED = 400, O_OK = 500, O_TAB = 600, O_THEME = 610, O_LNG = 620 }; static int g_tab = 0; // 0 = Ustawienia (tryb i jezyk), 1 = Ustawienia programu
+struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 758, NCH = 5; enum { O_THEMEROW = 1, O_PLACE = 100, O_PWR = 250, O_AD = 300, O_FEED = 400, O_HELP = 450, O_OK = 500, O_TAB = 600, O_THEME = 610, O_LNG = 620 }; static int g_tab = 0; // 0 = Ustawienia (tryb i jezyk), 1 = Ustawienia programu
 static void setLayout() {
     double k = g_k; g_k = g_sk; g_ctl.clear(); auto& o = opts(); for (int i = 0; i < 2; i++) g_ctl.push_back({ { S(12 + i * 226), S(70), S(234 + i * 226), S(106) }, O_TAB, i });
     if (!g_tab) {
         for (int i = 0; i < 3; i++) g_ctl.push_back({ { S(24 + i * 168), S(124), S(186 + i * 168), S(164) }, O_THEME, i });
         for (int i = 0; i <= NLANG; i++) g_ctl.push_back({ { S(24 + i % 2 * 252), S(204 + i / 2 * 41), S(270 + i % 2 * 252), S(240 + i / 2 * 41) }, O_LNG, i });
-        g_ctl.push_back({ { S(322), S(536), S(522), S(562) }, O_FEED, 0 });
+        g_ctl.push_back({ { S(322), S(536), S(522), S(562) }, O_FEED, 0 }); g_ctl.push_back({ { S(24), S(576), S(522), S(612) }, O_HELP, 0 });
     } else {
         int y = S(118); for (int i = 0; i < NCH; i++) { if (i == O_THEMEROW) continue; int n = (int)o[i].ch.size(), w = S(n == 3 ? 92 : 112), x = S(526) - n * w; for (int j = 0; j < n; j++) g_ctl.push_back({ { x + j * w, y + S(3), x + (j + 1) * w - S(4), y + S(33) }, i, j }); y += S(36); }
         g_ctl.push_back({ { S(368), y + S(3), S(522), y + S(33) }, O_PWR, 0 }); y += S(44); // dalej przelaczniki w dwoch kolumnach
@@ -912,6 +912,7 @@ static void paintSet(HDC dc, RECT rc) {
         if (c.o == O_OK) { if (g_foc == (int)i) { RECT z = c.r; InflateRect(&z, S(2), S(2)); rr(dc, z, S(10), g_t.text); } rr(dc, c.r, S(8), g_t.accent); text(dc, L"OK", c.r, onAccent(g_t.accent), sb, DT_CENTER); continue; }
         if (c.o == O_FEED) { ws v = T(L"Prześlij uwagi", L"Send feedback"); COLORREF q = g_t.dark ? RGB(255, 176, 96) : RGB(178, 74, 0); text(dc, v, c.r, q, f, DT_RIGHT); if (g_foc == (int)i) { int w = textW(dc, v, f); fill(dc, { c.r.right - w, c.r.bottom - S(4), c.r.right, c.r.bottom - S(4) + max(1, S(1.5)) }, q); } continue; }
         if (g_foc == (int)i) { RECT z = c.r; InflateRect(&z, S(2), S(2)); rr(dc, z, S(7), g_t.text); }
+        if (c.o == O_HELP) { rr(dc, c.r, S(9), g_t.line); RECT z = c.r; int b1 = max(1, S(1)); InflateRect(&z, -b1, -b1); rr(dc, z, S(8), g_t.bg); text(dc, T(L"Jak to działa", L"How it works"), c.r, g_t.text, sb, DT_CENTER); continue; }
         if (c.o == O_TAB) { bool on = g_tab == c.v; ws t = c.v ? T(L"Ustawienia programu", L"Program settings") : T(L"Ustawienia", L"Settings"); text(dc, t, c.r, on ? g_t.text : g_t.dim, sb, DT_CENTER); if (on) rr(dc, { c.r.left + S(8), c.r.bottom - S(4), c.r.right - S(8), c.r.bottom - S(1) }, S(1), g_t.accent); continue; }
         if (c.o == O_THEME || c.o == O_LNG) { // jednakowe przyciski trybu i jezyka, jak w innych programach Paker
             bool on = c.o == O_THEME ? g_s.theme == c.v : g_s.lang == c.v; int b1 = max(1, S(1)), d = S(c.o == O_LNG && c.v ? 22 : 18); rr(dc, c.r, S(9), on ? g_t.accent : g_t.line); RECT z = c.r; InflateRect(&z, -b1, -b1); rr(dc, z, S(8), on ? mix(g_t.bg, g_t.accent, g_t.dark ? .28 : .12) : g_t.bg);
@@ -951,6 +952,7 @@ static void press(int i) {
     if (c.o == O_PWR) { pickPower(c); return; }
     if (c.o == O_OK) { DestroyWindow(g_set); return; } // zmiany są już zapisane
     if (c.o == O_FEED) { feedback(); return; }
+    if (c.o == O_HELP) { run(L"https://pakersoft.com/pomoc/?app=start-menu&lang=" + u16(LCODE[g_lang]) + (g_t.dark ? L"&theme=dark" : L"&theme=light")); return; } // instrukcja programu
     if (c.o == O_AD) { run(L"https://pakersoft.com/?app=" + u16(g_ad.ad.id.empty() ? "paker" : g_ad.ad.id)); return; }
     if (c.o == O_PLACE) g_s.right ^= 1 << c.v; else if (c.o == O_THEME) g_s.theme = c.v; else if (!o[c.o].v) setAutostart(!autostart()); else *o[c.o].v = c.v < 0 ? !*o[c.o].v : c.v;
     if (c.o < 100 && o[c.o].v == &g_s.icon) tray(g_s.icon ? NIM_ADD : NIM_DELETE);
