@@ -41,8 +41,9 @@ using std::min; using std::max;
 #include <unordered_map>
 #include <cstdio>
 #include <climits>
+#include "paker-wersja.h"
 typedef std::wstring ws;
-#define VER L"0.8.1"
+#define VER L"0.8.2"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -1299,6 +1300,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     g_rad = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, L"PakerMenuRad", APPNAME, WS_POPUP, 0, 0, 10, 10, 0, 0, hi, 0); radialKey();
     g_vev = CreateEventW(0, 0, 0, 0); g_cap = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_NOACTIVATE, L"PakerMenuCap", APPNAME, WS_POPUP, 0, 0, 10, 10, 0, 0, hi, 0); std::thread(volWorker).detach(); capApply();
     g_quiet = bg; winRecover(); if (g_s.icon) tray(NIM_ADD); std::thread(iconWorker).detach(); std::thread(barWorker).detach(); std::thread(hookThread).detach(); if (!g_s.since) { g_s.since = nowFt(); if (!g_s.first) saveCfg(); } startScan(); startRecent(); if (set || (first && !bg)) openSettings();
+    { ws v = VER; paker_wersja::check(APPNAME, "start-menu", u8(v).c_str(), [] { return LCODE[g_lang]; }, true); } // „Aktualizuj / Pomiń”
     MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); } saveCfg(); if (g_hk) UnhookWindowsHookEx(g_hk); if (g_hm) UnhookWindowsHookEx(g_hm);
     TerminateProcess(GetCurrentProcess(), 0); return 0; // watki pomocnicze nie maja nic do zapisania; bez czekania na biblioteki COM
 }
