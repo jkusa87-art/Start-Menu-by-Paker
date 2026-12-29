@@ -1,5 +1,9 @@
-## 0.8.2 (wersja testowa)
+## 0.8.3 (wersja testowa)
 
-Gdy pojawi się nowa wersja, program zapyta: „Aktualizuj” albo „Pomiń”. Pominięta wersja już nie wraca, a o następnej program zapyta znowu.
+Prawy przycisk myszy działa teraz także na „Uruchom: cmd” i na narzędziach Windows w wynikach szukania. Możesz uruchomić je jako administrator, otworzyć ich lokalizację albo przypiąć do menu. „Uruchom jako administrator” jest też przy przypiętych plikach programów.
 
-When a new version is out, the program asks: “Update” or “Skip”. A skipped version does not come back, and the program asks again about the next one.
+Prawy przycisk działa też w prawej kolumnie: „Ten komputer”, „Sieć”, „Dokumenty” i inne miejsca mają to samo menu co w Eksploratorze, na przykład „Zarządzaj” i „Właściwości”. Każde miejsce możesz też usunąć z tej listy, a przywrócić w ustawieniach.
+
+Szybciej z klawiatury: Ctrl+Shift+Enter uruchamia zaznaczoną pozycję jako administrator.
+
+Right-click now also works on “Run: cmd” and on Windows tools in the search results: run as administrator, open the file location or pin to the menu. “Run as administrator” is also available for pinned program files. Places in the right column (This PC, Network, Documents and others) now show the same menu as File Explorer, for example Manage and Properties. Keyboard shortcut: Ctrl+Shift+Enter.
