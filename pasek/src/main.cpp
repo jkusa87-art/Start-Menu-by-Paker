@@ -421,10 +421,17 @@ static void panelOpen(int p, int cx) {
     SetEvent(g_sysEv); panelDraw(true); SetWindowPos(g_pan.h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW); SetForegroundWindow(g_pan.h); SetWindowTextW(g_pan.h, p == P_DAY ? T(L"Twój dzień") : p == P_QUICK ? T(L"Szybkie ustawienia") : p == P_HW ? T(L"Stan sprzętu") : p == P_TRAY ? T(L"Ikony programów") : p == P_CLIP ? T(L"Historia schowka") : APPNAME); if (g_anim) SetTimer(g_pan.h, 1, 15, 0); barDraw();
 }
 static int anchorOf(int t) { for (auto& i : g_it) if (i.t == t) return (int)(g_mon.left + (i.x + i.w / 2) * g_k); return (g_mon.left + g_mon.right) / 2; }
+static int g_clFoc;
+static void clFocus() { // po skrocie Windows czesto zostawia klawiature w poprzednim programie, wiec ponawiamy, az okienko ja dostanie
+    HWND f = GetForegroundWindow(), h = g_pan.h; if (g_panel != P_CLIP || f == h || --g_clFoc < 0) { KillTimer(g_main, 8); return; }
+    INPUT i = {}; i.type = INPUT_MOUSE; SendInput(1, &i, sizeof i); if (SetForegroundWindow(h) && GetForegroundWindow() == h) return;
+    SwitchToThisWindow(h, TRUE); if (GetForegroundWindow() == h || g_clFoc > 20 || !f || IsHungAppWindow(f)) return;
+    DWORD a = GetCurrentThreadId(), b = GetWindowThreadProcessId(f, 0); if (b && b != a && AttachThreadInput(a, b, TRUE)) { SetForegroundWindow(h); AttachThreadInput(a, b, FALSE); }
+}
 static void clOpen() { // okno, do ktorego potem wklejamy: to na wierzchu, a gdy wchodzimy z naszego menu, ostatnio uzywane
     if (g_panel == P_CLIP) { panelClose(); return; }
-    HWND f = GetForegroundWindow(); g_clTo = clTarget(f) ? f : clTarget(g_lastFg) ? g_lastFg : 0; g_clTop = 0; g_clSel = (int)clPins(); clShow(); INPUT i = {}; i.type = INPUT_MOUSE; SendInput(1, &i, sizeof i); // jak w swGo: bez tego okienko nie dostaje klawiatury
-    panelOpen(P_CLIP, anchorOf(B_QUICK));
+    HWND f = GetForegroundWindow(); g_clTo = clTarget(f) ? f : clTarget(g_lastFg) ? g_lastFg : 0; g_clTop = 0; g_clSel = (int)clPins(); clShow();
+    panelOpen(P_CLIP, anchorOf(B_QUICK)); if (g_panel == P_CLIP) { g_clFoc = 25; SetTimer(g_main, 8, 30, 0); clFocus(); }
 }
 static void openSettings() { if (g_panel == P_SET) { SetForegroundWindow(g_pan.h); return; } panelOpen(P_SET, (g_mon.left + g_mon.right) / 2); }
 static void restyle() { setTheme(); menuTheme(); place(); panelDraw(true); }
@@ -559,7 +566,7 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_TIMER:
         if (w == 1) { static int n = 0; n++; fullCheck(); if (g_real && IsWindow(g_real)) { if (IsWindowVisible(g_real)) ShowWindowAsync(g_real, SW_HIDE); } else if (realTray()) { takeOver(); SetTimer(h, 3, 1500, 0); } if (FindWindowW(L"Shell_TrayWnd", 0) != g_host) SetWindowPos(g_host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); if (n % 3 == 0) { trayPrune(); if (g_trayDirty) { g_trayDirty = false; barDraw(); } if (!g_full) workCheck(); if (rescan()) barDraw(); } if (n % 1800 == 0 && has(W_WEA)) loadWeather(false); static ws clock; ws c = timeText(); if (c != clock) { clock = c; if (g_panel == P_DAY && !g_city) panelDraw(); } tmTick(); barMaybe(); heroTick(); }
-        else if (w == 5) heroDraw(); else if (w == 7) clTick(); else if (w == 2) { KillTimer(h, 2); if (rescan()) barDraw(); } else if (w == 3) { KillTimer(h, 3); place(); } else if (w == 4) { KillTimer(h, 4); fullCheck(); rescan(); barDraw(); } return 0;
+        else if (w == 5) heroDraw(); else if (w == 7) clTick(); else if (w == 8) clFocus(); else if (w == 2) { KillTimer(h, 2); if (rescan()) barDraw(); } else if (w == 3) { KillTimer(h, 3); place(); } else if (w == 4) { KillTimer(h, 4); fullCheck(); rescan(); barDraw(); } return 0;
     case WM_ICONOK: { auto* r = (IconRes*)l; g_icons[r->key] = r->bmp; delete r; barDraw(); swDraw(); return 0; }
     case WM_SYS: { if (w == 1) { if (g_trayDirty) { g_trayDirty = false; barDraw(); if (g_panel == P_TRAY) panelDraw(); } return 0; } static int v = -2, mu = -1; if (v != -2 && (v != g_vol || mu != g_mut) && g_vol >= 0) { g_volUntil = GetTickCount64() + 1600; SetTimer(g_bar.h, 6, 1650, 0); } v = g_vol; mu = g_mut; barMaybe(); if (g_panel == P_QUICK || g_panel == P_HW || (g_panel == P_DAY && !g_city)) if (g_zdrag < 0) panelDraw(); return 0; }
     case WM_AD: { auto* a = (AdRes*)l; g_adBusy = false; if (!a->ad.id.empty()) { delete g_ad.pic; g_ad = *a; } else delete a->pic; delete a; if (g_panel == P_SET) panelDraw(); return 0; }
