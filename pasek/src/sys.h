@@ -278,8 +278,7 @@ static HWND g_host, g_real; static HWINEVENTHOOK g_showHook;
 static HWND realTray() { HWND h = 0; while ((h = FindWindowExW(0, h, L"Shell_TrayWnd", 0))) { DWORD p = 0; GetWindowThreadProcessId(h, &p); if (lower(PathFindFileNameW(exeOf(p).c_str())) == L"explorer.exe") return h; } return 0; }
 static UINT abm(HWND tray, DWORD msg, LPARAM l = 0) { APPBARDATA a = { sizeof a }; a.hWnd = tray; a.lParam = l; return (UINT)SHAppBarMessage(msg, &a); }
 static void restoreTaskbar() { // dziala takze z procesu straznika
-    HWND t = realTray(); if (t) { DWORD old = regDw(MYKEY, L"TrayState", 0); abm(t, ABM_SETSTATE, old == ABS_AUTOHIDE ? ABS_AUTOHIDE : ABS_ALWAYSONTOP); ShowWindowAsync(t, SW_SHOW); }
-    regSet(MYKEY, L"Active", 0);
+    HWND t = realTray(); if (t) { DWORD old = regDw(MYKEY, L"TrayState", 0); abm(t, ABM_SETSTATE, old == ABS_AUTOHIDE ? ABS_AUTOHIDE : ABS_ALWAYSONTOP); ShowWindowAsync(t, SW_SHOW); regSet(MYKEY, L"Active", 0); } // bez Eksploratora zostaje Active = 1 i sprawe konczy straznik
 }
 static void CALLBACK onShow(HWINEVENTHOOK, DWORD, HWND h, LONG o, LONG, DWORD, DWORD) { if (o == OBJID_WINDOW && h == g_real) ShowWindowAsync(h, SW_HIDE); } // np. po klawiszu Windows
 static void hideTaskbar() {
@@ -294,7 +293,7 @@ static int guard(DWORD pid) { // osobny maly proces: gdy pasek zniknie albo sie 
     HANDLE m = CreateMutexW(0, TRUE, L"Local\\PakerTaskbarGuard"); if (GetLastError() == ERROR_ALREADY_EXISTS && WaitForSingleObject(m, 10000) == WAIT_TIMEOUT) return 0;
     HANDLE h = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, pid); int hung = 0;
     while (h && WaitForSingleObject(h, 4000) == WAIT_TIMEOUT) { HWND w = FindWindowW(L"PakerTaskbarBar", 0); hung = w && IsHungAppWindow(w) ? hung + 1 : 0; if (hung >= 3) { TerminateProcess(h, 3); WaitForSingleObject(h, 3000); break; } }
-    if (regDw(MYKEY, L"Active", 0)) for (int i = 0; i < 40; i++) { if (realTray()) { Sleep(300); restoreTaskbar(); Sleep(1500); if (HWND t = realTray()) if (IsWindowVisible(t)) break; } Sleep(500); }
+    if (regDw(MYKEY, L"Active", 0)) for (int i = 0; i < 40; i++) { if (realTray()) { Sleep(300); restoreTaskbar(); Sleep(1500); if (HWND t = realTray()) if (IsWindowVisible(t)) break; } else if (i == 10 && !GetShellWindow()) { ws e = known(FOLDERID_Windows) + L"\\explorer.exe"; ShellExecuteW(0, L"open", e.c_str(), 0, 0, SW_SHOWNORMAL); } Sleep(500); } // Eksplorator padl i Windows go nie podniosl: bez niego nie ma paska ani pulpitu
     return 0;
 }
 static void CALLBACK guardGone(void*, BOOLEAN) { PostMessageW(g_main, WM_GUARDGONE, 0, 0); }
