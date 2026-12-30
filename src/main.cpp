@@ -765,12 +765,12 @@ static LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, D
 static void layoutMenu() {
     LW = W * 352 / 590; g_listB = H - S(106); RECT s = rcSearch(); int eh = S(20); SetWindowPos(g_edit, 0, s.left + S(34), (s.top + s.bottom - eh) / 2, s.right - s.left - S(44), eh, SWP_NOZORDER); buildRight();
 }
-static int g_lw = 590, g_lh = 640; static HBITMAP g_shot; static int g_sw0, g_sh0; static double g_z0, g_z1; // g_lw, g_lh: wymiary bez skali; g_shot: obraz menu na czas zmiany wielkosci za rog
+static int g_lw = 590, g_lh = 640; static HBITMAP g_shot; static int g_sw0, g_sh0; static double g_z0, g_z1; static POINT g_zo; // g_lw, g_lh: wymiary bez skali; g_shot: obraz menu na czas zmiany wielkosci za rog
 static int gripAt(POINT p) { int c = S(14); if ((g_edge == 2 ? p.x < c : p.x >= W - c) && (g_edge == 3 ? p.y < c : p.y >= H - c)) return 3; int b = S(6), r = 0; if (g_edge == 2 ? p.x < b : p.x >= W - b) r |= 1; if (g_edge == 3 ? p.y < b : p.y >= H - b) r |= 2; return r; } // krawedzie dalsze od paska zadan
 static void zoomBegin() { // na czas przeciagania skaluje sie gotowy obraz, wiec okno idzie plynnie za mysza
     HDC sc = GetDC(g_menu), m = CreateCompatibleDC(sc); g_shot = CreateCompatibleBitmap(sc, W, H); HGDIOBJ o = SelectObject(m, g_shot), f = GetCurrentObject(m, OBJ_FONT); paintMenu(m, { 0, 0, W, H });
     { RECT s = rcSearch(); s.left += S(36); s.right -= S(10); text(m, g_q.empty() ? ws(T(L"Wyszukaj programy i ustawienia", L"Search programs and settings")) : g_q, s, g_q.empty() ? g_t.dim : g_t.text, g_f); } SelectObject(m, f); SelectObject(m, o); DeleteDC(m); ReleaseDC(g_menu, sc);
-    g_sw0 = W; g_sh0 = H; g_z0 = g_z1 = g_s.zoom; ShowWindow(g_edit, SW_HIDE);
+    g_sw0 = W; g_sh0 = H; g_z0 = g_z1 = g_s.zoom; GetCursorPos(&g_zo); g_zo = { (g_edge == 2 ? g_ax : g_ax + W) - g_zo.x, (g_edge == 3 ? g_ay : g_ay + H) - g_zo.y }; ShowWindow(g_edit, SW_HIDE);
 }
 static void zoomSet(int z) { // zawartosc rysowana od nowa w docelowej wielkosci
     int g = MulDiv(10, g_dpi, 96), r = g_ax + W, b = g_ay + H; g_s.zoom = max(ZMIN, min(ZMAX, z)); setScale(g_dpi, g_s.zoom); SendMessageW(g_edit, WM_SETFONT, (WPARAM)g_f, 0); W = min(S(g_lw), (int)(g_wa.right - g_wa.left) - 2 * g); H = min(S(g_lh), (int)(g_wa.bottom - g_wa.top) - 2 * g);
@@ -784,7 +784,7 @@ static void zoomTo(int w, int h, int mw, int mh) { // proporcje zostaja; liczy s
 static void zoomPaint(HDC dc, RECT r) { HDC m = CreateCompatibleDC(dc); HGDIOBJ o = SelectObject(m, g_shot); SetStretchBltMode(dc, HALFTONE); SetBrushOrgEx(dc, 0, 0, 0); StretchBlt(dc, 0, 0, r.right, r.bottom, m, 0, 0, g_sw0, g_sh0, SRCCOPY); SelectObject(m, o); DeleteDC(m); }
 static void gripMark(HDC dc) { using namespace Gdiplus; bool l = g_edge == 2, t = g_edge == 3; Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); Pen p(Color(170, GetRValue(g_t.dim), GetGValue(g_t.dim), GetBValue(g_t.dim)), (REAL)(2 * g_k)); p.SetStartCap(LineCapRound); p.SetEndCap(LineCapRound); int d = S(20), i = S(4); g.DrawArc(&p, l ? i : W - i - d, t ? i : H - i - d, d, d, t ? (l ? 200 : 290) : (l ? 110 : 20), 50); }
 static void resizeTo(POINT c) {
-    if (g_rs == 3 && g_shot) { int g = MulDiv(10, g_dpi, 96), r = g_ax + W, b = g_ay + H; zoomTo(g_edge == 2 ? r - (int)c.x : (int)c.x - g_ax, g_edge == 3 ? b - (int)c.y : (int)c.y - g_ay, g_edge == 2 ? r - g_wa.left - g : g_wa.right - g - g_ax, g_edge == 3 ? b - g_wa.top - g : g_wa.bottom - g - g_ay); return; }
+    if (g_rs == 3 && g_shot) { c.x += g_zo.x; c.y += g_zo.y; int g = MulDiv(10, g_dpi, 96), r = g_ax + W, b = g_ay + H; zoomTo(g_edge == 2 ? r - (int)c.x : (int)c.x - g_ax, g_edge == 3 ? b - (int)c.y : (int)c.y - g_ay, g_edge == 2 ? r - g_wa.left - g : g_wa.right - g - g_ax, g_edge == 3 ? b - g_wa.top - g : g_wa.bottom - g - g_ay); return; }
     int g = S(10), r = g_ax + W, b = g_ay + H, mw = g_edge == 2 ? r - g_wa.left - g : g_wa.right - g - g_ax, mh = g_edge == 3 ? b - g_wa.top - g : g_wa.bottom - g - g_ay, w = W, h = H;
     if (g_rs & 1) w = min(mw, max(S(500), g_edge == 2 ? r - (int)c.x : (int)c.x - g_ax)); if (g_rs & 2) h = min(mh, max(S(570), g_edge == 3 ? b - (int)c.y : (int)c.y - g_ay)); if (w == W && h == H) return;
     W = w; H = h; if (g_edge == 2) g_ax = r - W; if (g_edge == 3) g_ay = b - H; SetWindowPos(g_menu, 0, g_ax, g_ay, W, H, SWP_NOZORDER | SWP_NOACTIVATE); layoutMenu(); rebuild(true);
