@@ -1,0 +1,105 @@
+Pasek Zadań by Paker|Taskbar by Paker|Taskleiste by Paker|Barre des tâches by Paker|Barra de tareas by Paker|Barra delle applicazioni by Paker|Barra de Tarefas by Paker|Taakbalk by Paker|Hlavní panel by Paker|Panel úloh by Paker|Панель завдань by Paker|Панель задач by Paker|Görev Çubuğu by Paker|任务栏 by Paker
+upiększy pasek zadań (wersja testowa)|makes your taskbar beautiful (test version)|macht Ihre Taskleiste schöner (Testversion)|embellit votre barre des tâches (version de test)|embellece tu barra de tareas (versión de prueba)|abbellisce la barra delle applicazioni (versione di prova)|deixa sua barra de tarefas mais bonita (versão de teste)|maakt je taakbalk mooier (testversie)|zkrášlí hlavní panel (testovací verze)|skrášli panel úloh (testovacia verzia)|прикрасить панель завдань (тестова версія)|украсит панель задач (тестовая версия)|görev çubuğunuzu güzelleştirir (test sürümü)|美化您的任务栏（测试版）
+Bateria|Battery|Akku|Batterie|Batería|Batteria|Bateria|Batterij|Baterie|Batéria|Батарея|Батарея|Pil|电池
+Bez tła|No background|Ohne Fläche|Sans fond|Sin fondo|Senza sfondo|Sem fundo|Zonder vlak|Bez pozadí|Bez pozadia|Без тла|Без фона|Arka plansız|无背景
+Brak danych|No data|Keine Daten|Aucune donnée|Sin datos|Nessun dato|Sem dados|Geen gegevens|Žádná data|Žiadne údaje|Немає даних|Нет данных|Veri yok|无数据
+Brak połączenia|Not connected|Keine Verbindung|Non connecté|Sin conexión|Non connesso|Sem conexão|Geen verbinding|Bez připojení|Bez pripojenia|Немає з’єднання|Нет подключения|Bağlantı yok|未连接
+Burza|Thunderstorm|Gewitter|Orage|Tormenta|Temporale|Tempestade|Onweer|Bouřka|Búrka|Гроза|Гроза|Fırtına|雷暴
+Ciemny|Dark|Dunkel|Sombre|Oscuro|Scuro|Escuro|Donker|Tmavý|Tmavý|Темний|Тёмный|Koyu|深色
+Data|Date|Datum|Date|Fecha|Data|Data|Datum|Datum|Dátum|Дата|Дата|Tarih|日期
+Deszcz|Rain|Regen|Pluie|Lluvia|Pioggia|Chuva|Regen|Déšť|Dážď|Дощ|Дождь|Yağmur|雨
+Dobry|Good|Gut|Bon|Bueno|Buona|Boa|Goed|Dobrý|Dobrý|Добрий|Хорошее|İyi|良好
+Dysk|Disk|Laufwerk|Disque|Disco|Disco|Disco|Schijf|Disk|Disk|Диск|Диск|Disk|磁盘
+Ikony programów|Program icons|Programmsymbole|Icônes des programmes|Iconos de programas|Icone dei programmi|Ícones dos programas|Programmapictogrammen|Ikony programů|Ikony programov|Значки програм|Значки программ|Program simgeleri|程序图标
+Ikony|Icons|Symbole|Icônes|Iconos|Icone|Ícones|Iconen|Ikony|Ikony|Значки|Значки|Simgeler|图标
+Jasny|Light|Hell|Clair|Claro|Chiaro|Claro|Licht|Světlý|Svetlý|Світлий|Светлый|Açık|浅色
+Język systemu|System language|Systemsprache|Langue du système|Idioma del sistema|Lingua di sistema|Idioma do sistema|Systeemtaal|Jazyk systému|Jazyk systému|Мова системи|Язык системы|Sistem dili|系统语言
+Język|Language|Sprache|Langue|Idioma|Lingua|Idioma|Taal|Jazyk|Jazyk|Мова|Язык|Dil|语言
+Kabel|Cable|Kabel|Câble|Cable|Cavo|Cabo|Kabel|Kabel|Kábel|Кабель|Кабель|Kablo|有线
+Kapsuła|Capsule|Kapsel|Capsule|Cápsula|Capsula|Cápsula|Capsule|Kapsle|Kapsula|Капсула|Капсула|Kapsül|胶囊
+Kolor|Color|Farbe|Couleur|Color|Colore|Cor|Kleur|Barva|Farba|Колір|Цвет|Renk|颜色
+Kondycja baterii|Battery health|Akkuzustand|Santé de la batterie|Salud de la batería|Salute della batteria|Saúde da bateria|Batterijconditie|Kondice baterie|Kondícia batérie|Стан батареї|Состояние батареи|Pil sağlığı|电池健康
+Lekki|Lightweight|Leicht|Léger|Ligero|Leggero|Leve|Licht|Lehký|Ľahký|Легкий|Лёгкий|Hafif|轻量
+Listwa|Strip|Leiste|Bande|Franja|Striscia|Faixa|Strook|Lišta|Lišta|Смуга|Полоса|Şerit|长条
+Menedżer zadań|Task Manager|Task-Manager|Gestionnaire des tâches|Administrador de tareas|Gestione attività|Gerenciador de Tarefas|Taakbeheer|Správce úloh|Správca úloh|Диспетчер завдань|Диспетчер задач|Görev Yöneticisi|任务管理器
+Mgła|Fog|Nebel|Brouillard|Niebla|Nebbia|Neblina|Mist|Mlha|Hmla|Туман|Туман|Sis|雾
+Na dole|Bottom|Unten|En bas|Abajo|In basso|Embaixo|Onderaan|Dole|Dole|Унизу|Внизу|Altta|底部
+Na górze|Top|Oben|En haut|Arriba|In alto|Em cima|Bovenaan|Nahoře|Hore|Угорі|Вверху|Üstte|顶部
+Na pasku|On the bar|Auf der Leiste|Sur la barre|En la barra|Sulla barra|Na barra|Op de balk|Na panelu|Na paneli|На панелі|На панели|Çubukta|栏上显示
+Następny|Next|Weiter|Suivant|Siguiente|Successivo|Próxima|Volgende|Další|Ďalšia|Далі|Следующий|Sonraki|下一首
+Nie znaleziono takiego miasta. Sprawdź pisownię.|City not found. Check the spelling.|Stadt nicht gefunden. Prüfen Sie die Schreibweise.|Ville introuvable. Vérifiez l’orthographe.|No se encontró esa ciudad. Revisa cómo está escrita.|Città non trovata. Controlla come è scritta.|Cidade não encontrada. Verifique a grafia.|Plaats niet gevonden. Controleer de spelling.|Město nenalezeno. Zkontrolujte pravopis.|Mesto sa nenašlo. Skontrolujte pravopis.|Місто не знайдено. Перевірте написання.|Город не найден. Проверьте написание.|Şehir bulunamadı. Yazımı kontrol edin.|未找到该城市，请检查拼写。
+Nocne światło|Night light|Nachtmodus|Éclairage nocturne|Luz nocturna|Luce notturna|Luz noturna|Nachtlamp|Noční osvětlení|Nočné svetlo|Нічне світло|Ночной свет|Gece ışığı|夜间模式
+Nowe okno|New window|Neues Fenster|Nouvelle fenêtre|Nueva ventana|Nuova finestra|Nova janela|Nieuw venster|Nové okno|Nové okno|Нове вікно|Новое окно|Yeni pencere|新窗口
+OK|OK|OK|OK|Aceptar|OK|OK|OK|OK|OK|OK|OK|Tamam|确定
+Odepnij od paska|Unpin from the bar|Von der Leiste lösen|Détacher de la barre|Desanclar de la barra|Rimuovi dalla barra|Desafixar da barra|Losmaken van de balk|Odepnout z panelu|Odopnúť z panela|Відкріпити від панелі|Открепить от панели|Çubuktan kaldır|从任务栏取消固定
+Odtwórz|Play|Wiedergabe|Lecture|Reproducir|Riproduci|Reproduzir|Afspelen|Přehrát|Prehrať|Відтворити|Воспроизвести|Oynat|播放
+Pamięć|Memory|Arbeitsspeicher|Mémoire|Memoria|Memoria|Memória|Geheugen|Paměť|Pamäť|Пам’ять|Память|Bellek|内存
+Pochmurno|Cloudy|Bewölkt|Nuageux|Nublado|Nuvoloso|Nublado|Bewolkt|Oblačno|Oblačno|Хмарно|Облачно|Bulutlu|多云
+Pogoda|Weather|Wetter|Météo|Tiempo|Meteo|Tempo|Weer|Počasí|Počasie|Погода|Погода|Hava|天气
+Pogodnie|Clear|Klar|Dégagé|Despejado|Sereno|Limpo|Helder|Jasno|Jasno|Ясно|Ясно|Açık|晴
+Pokaż pulpit|Show desktop|Desktop anzeigen|Afficher le Bureau|Mostrar escritorio|Mostra desktop|Mostrar área de trabalho|Bureaublad weergeven|Zobrazit plochu|Zobraziť plochu|Показати робочий стіл|Показать рабочий стол|Masaüstünü göster|显示桌面
+Powiadomienia|Notifications|Mitteilungen|Notifications|Avisos|Notifiche|Notificações|Meldingen|Oznámení|Oznámenia|Сповіщення|Уведомления|Bildirimler|通知
+Położenie|Position|Position|Position|Posición|Posizione|Posição|Positie|Umístění|Umiestnenie|Розташування|Расположение|Konum|位置
+Połączono|Connected|Verbunden|Connecté|Conectado|Connesso|Conectado|Verbonden|Připojeno|Pripojené|З’єднано|Подключено|Bağlı|已连接
+Prawy przycisk na pasku otwiera menu. Po zamknięciu programu od razu wraca pasek Windows.|Right-click the bar for a menu. When you exit, the Windows taskbar returns at once.|Rechtsklick auf die Leiste öffnet ein Menü. Nach dem Beenden kehrt die Windows-Taskleiste sofort zurück.|Clic droit sur la barre : menu. À la fermeture, la barre Windows revient aussitôt.|Clic derecho en la barra: menú. Al salir vuelve enseguida la barra de Windows.|Clic destro sulla barra per il menu. All’uscita torna subito la barra di Windows.|Clique direito na barra abre o menu. Ao sair, a barra do Windows volta na hora.|Rechtsklik op de balk opent een menu. Na afsluiten komt de Windows-taakbalk direct terug.|Pravé tlačítko na panelu otevře nabídku. Po ukončení se hned vrátí panel Windows.|Pravé tlačidlo na paneli otvorí ponuku. Po ukončení sa hneď vráti panel Windows.|Права кнопка на панелі відкриває меню. Після закриття одразу повертається панель Windows.|Правая кнопка на панели открывает меню. После закрытия сразу вернётся панель Windows.|Çubuğa sağ tıklayınca menü açılır. Çıkınca Windows görev çubuğu hemen geri gelir.|右键单击任务栏可打开菜单。退出程序后，Windows 任务栏会立即恢复。
+Procesor|Processor|Prozessor|Processeur|Procesador|Processore|Processador|Processor|Procesor|Procesor|Процесор|Процессор|İşlemci|处理器
+Prześlij uwagi|Send feedback|Feedback senden|Envoyer un avis|Enviar comentarios|Invia feedback|Enviar comentários|Feedback sturen|Poslat připomínky|Poslať pripomienky|Надіслати відгук|Отправить отзыв|Geri bildirim gönder|发送反馈
+Przypnij do paska|Pin to the bar|An die Leiste anheften|Épingler à la barre|Anclar a la barra|Aggiungi alla barra|Fixar na barra|Vastmaken aan de balk|Připnout na panel|Pripnúť na panel|Закріпити на панелі|Закрепить на панели|Çubuğa sabitle|固定到任务栏
+Sieć i Wi-Fi|Network & Wi-Fi|Netzwerk & WLAN|Réseau et Wi-Fi|Red y Wi-Fi|Rete e Wi-Fi|Rede e Wi-Fi|Netwerk en wifi|Síť a Wi-Fi|Sieť a Wi-Fi|Мережа та Wi-Fi|Сеть и Wi-Fi|Ağ ve Wi-Fi|网络和 Wi-Fi
+Sprawdzam...|Checking...|Wird geprüft...|Vérification...|Comprobando...|Controllo...|Verificando...|Controleren...|Zjišťuji...|Zisťujem...|Перевірка...|Проверка...|Denetleniyor...|正在检查...
+Sprzęt|Hardware|Hardware|Matériel|Equipo|Hardware|Hardware|Hardware|Hardware|Hardvér|Залізо|Железо|Donanım|硬件
+Stan sprzętu|Hardware status|Hardwarezustand|État du matériel|Estado del equipo|Stato dell’hardware|Estado do hardware|Hardwarestatus|Stav hardwaru|Stav hardvéru|Стан обладнання|Состояние оборудования|Donanım durumu|硬件状态
+Start|Start|Start|Démarrer|Inicio|Start|Iniciar|Start|Start|Štart|Пуск|Пуск|Başlat|开始
+Styl|Style|Stil|Style|Estilo|Stile|Estilo|Stijl|Styl|Štýl|Стиль|Стиль|Stil|样式
+System|System|System|Système|Sistema|Sistema|Sistema|Systeem|Systém|Systém|Система|Система|Sistem|系统
+Szybkie ustawienia|Quick settings|Schnelleinstellungen|Réglages rapides|Ajustes rápidos|Impostazioni rapide|Configurações rápidas|Snelle instellingen|Rychlé nastavení|Rýchle nastavenia|Швидкі налаштування|Быстрые настройки|Hızlı ayarlar|快速设置
+Temperatura dysku|Disk temperature|Laufwerkstemperatur|Température du disque|Temperatura del disco|Temperatura del disco|Temperatura do disco|Schijftemperatuur|Teplota disku|Teplota disku|Температура диска|Температура диска|Disk sıcaklığı|磁盘温度
+Teraz nic nie gra|Nothing is playing|Gerade läuft nichts|Aucune lecture en cours|No se reproduce nada|Nessuna riproduzione|Nada tocando agora|Er speelt nu niets|Teď nic nehraje|Teraz nič nehrá|Зараз нічого не грає|Сейчас ничего не играет|Şu anda bir şey çalmıyor|当前没有播放内容
+Tryb ciemny|Dark mode|Dunkler Modus|Mode sombre|Modo oscuro|Modalità scura|Modo escuro|Donkere modus|Tmavý režim|Tmavý režim|Темний режим|Тёмный режим|Koyu mod|深色模式
+Tryb|Mode|Modus|Mode|Modo|Modalità|Modo|Modus|Režim|Režim|Режим|Режим|Mod|模式
+Twój dzień|Your day|Ihr Tag|Votre journée|Tu día|La tua giornata|Seu dia|Je dag|Váš den|Váš deň|Ваш день|Ваш день|Gününüz|今日概览
+Uruchamiaj z Windows|Start with Windows|Mit Windows starten|Lancer avec Windows|Iniciar con Windows|Avvia con Windows|Iniciar com o Windows|Starten met Windows|Spouštět s Windows|Spúšťať s Windows|Запускати з Windows|Запускать с Windows|Windows ile başlat|随 Windows 启动
+Uruchom jako administrator|Run as administrator|Als Administrator ausführen|Exécuter en tant qu’administrateur|Ejecutar como administrador|Esegui come amministratore|Executar como administrador|Als administrator uitvoeren|Spustit jako správce|Spustiť ako správca|Запустити від імені адміністратора|Запуск от имени администратора|Yönetici olarak çalıştır|以管理员身份运行
+Urządzenia|Devices|Geräte|Appareils|Dispositivos|Dispositivi|Dispositivos|Apparaten|Zařízení|Zariadenia|Пристрої|Устройства|Cihazlar|设备
+Ustawienia programu|Program settings|Programmeinstellungen|Paramètres du programme|Ajustes del programa|Impostazioni del programma|Configurações do programa|Programma-instellingen|Nastavení programu|Nastavenia programu|Налаштування програми|Настройки программы|Program ayarları|程序设置
+Ustawienia|Settings|Einstellungen|Paramètres|Configuración|Impostazioni|Configurações|Instellingen|Nastavení|Nastavenia|Налаштування|Настройки|Ayarlar|设置
+Uwaga: zrób kopię danych|Warning: back up your data|Warnung: Daten sichern|Attention : sauvegardez|Atención: haz una copia|Attenzione: fai un backup|Atenção: faça backup|Let op: maak een back-up|Pozor: zálohujte data|Pozor: zálohujte dáta|Увага: зробіть копію|Внимание: сделайте копию|Uyarı: yedek alın|警告：请备份数据
+Wpisz miasto|Enter a city|Stadt eingeben|Saisir une ville|Escribe una ciudad|Inserisci una città|Digite uma cidade|Voer een plaats in|Zadejte město|Zadajte mesto|Введіть місто|Введите город|Şehir yazın|输入城市
+Wróć do paska Windows|Return to the Windows taskbar|Zurück zur Windows-Taskleiste|Revenir à la barre Windows|Volver a la barra de Windows|Torna alla barra di Windows|Voltar à barra do Windows|Terug naar Windows-taakbalk|Zpět na panel Windows|Späť na panel Windows|Повернути панель Windows|Вернуть панель Windows|Windows çubuğuna dön|恢复 Windows 任务栏
+Wstrzymaj|Pause|Pause|Pause|Pausar|Pausa|Pausar|Pauzeren|Pozastavit|Pozastaviť|Призупинити|Пауза|Duraklat|暂停
+Wygląd paska|Bar appearance|Aussehen der Leiste|Aspect de la barre|Aspecto de la barra|Aspetto della barra|Aparência da barra|Uiterlijk van de balk|Vzhled panelu|Vzhľad panela|Вигляд панелі|Вид панели|Çubuk görünümü|任务栏外观
+Wyspy|Islands|Inseln|Îlots|Islas|Isole|Ilhas|Eilanden|Ostrůvky|Ostrovčeky|Острівці|Островки|Adacıklar|岛式
+Wyłączony|Off|Aus|Désactivé|Desactivado|Disattivata|Desativado|Uit|Vypnuto|Vypnuté|Вимкнено|Выключен|Kapalı|已关闭
+Włącz muzykę w dowolnym programie, a pokaże się tutaj.|Play music in any program and it will appear here.|Starten Sie Musik in einem beliebigen Programm, sie erscheint hier.|Lancez de la musique dans un programme : elle s’affichera ici.|Pon música en cualquier programa y aparecerá aquí.|Avvia la musica in un programma qualsiasi e apparirà qui.|Toque música em qualquer programa e ela aparecerá aqui.|Speel muziek in een programma en ze verschijnt hier.|Pusťte hudbu v libovolném programu a zobrazí se zde.|Pustite hudbu v ľubovoľnom programe a zobrazí sa tu.|Увімкніть музику в будь-якій програмі, і вона з’явиться тут.|Включите музыку в любой программе, и она появится здесь.|Herhangi bir programda müzik açın, burada görünsün.|在任意程序中播放音乐，它就会显示在这里。
+Włączony|On|Ein|Activé|Activado|Attivata|Ativado|Aan|Zapnuto|Zapnuté|Увімкнено|Включён|Açık|已开启
+Zablokuj|Lock|Sperren|Verrouiller|Bloquear|Blocca|Bloquear|Vergrendelen|Zamknout|Uzamknúť|Заблокувати|Заблокировать|Kilitle|锁定
+Zamknij okno|Close window|Fenster schließen|Fermer la fenêtre|Cerrar ventana|Chiudi finestra|Fechar janela|Venster sluiten|Zavřít okno|Zavrieť okno|Закрити вікно|Закрыть окно|Pencereyi kapat|关闭窗口
+Zamknij wszystkie okna|Close all windows|Alle Fenster schließen|Fermer toutes les fenêtres|Cerrar todas las ventanas|Chiudi tutte le finestre|Fechar todas as janelas|Alle vensters sluiten|Zavřít všechna okna|Zavrieť všetky okná|Закрити всі вікна|Закрыть все окна|Tüm pencereleri kapat|关闭所有窗口
+Zaznacz obszar|Select an area|Bereich wählen|Choisir une zone|Elegir una zona|Seleziona un’area|Selecionar área|Gebied kiezen|Vybrat oblast|Vybrať oblasť|Виділити область|Выделить область|Alan seç|选择区域
+Zdrowie dysku|Disk health|Laufwerkszustand|Santé du disque|Salud del disco|Salute del disco|Saúde do disco|Schijfconditie|Zdraví disku|Zdravie disku|Стан диска|Здоровье диска|Disk sağlığı|磁盘健康
+Zobacz na PakerSoft.com|See on PakerSoft.com|Auf PakerSoft.com ansehen|Voir sur PakerSoft.com|Ver en PakerSoft.com|Vedi su PakerSoft.com|Ver no PakerSoft.com|Bekijk op PakerSoft.com|Zobrazit na PakerSoft.com|Zobraziť na PakerSoft.com|Дивитися на PakerSoft.com|Смотреть на PakerSoft.com|PakerSoft.com’da gör|在 PakerSoft.com 查看
+Zrzut ekranu|Screenshot|Bildschirmfoto|Capture d’écran|Captura de pantalla|Cattura schermo|Captura de tela|Schermafbeelding|Snímek obrazovky|Snímka obrazovky|Знімок екрана|Снимок экрана|Ekran görüntüsü|截图
+Zły: zrób kopię danych|Bad: back up your data|Schlecht: Daten sichern|Mauvais : sauvegardez|Malo: haz una copia|Scadente: fai un backup|Ruim: faça backup|Slecht: maak een back-up|Špatný: zálohujte data|Zlý: zálohujte dáta|Поганий: зробіть копію|Плохое: сделайте копию|Kötü: yedek alın|较差：请备份数据
+pamięć|memory|Speicher|mémoire|memoria|memoria|memória|geheugen|paměť|pamäť|пам’ять|память|bellek|内存
+Śnieg|Snow|Schnee|Neige|Nieve|Neve|Neve|Sneeuw|Sníh|Sneh|Сніг|Снег|Kar|雪
+Postać na pasku|Character on the bar|Figur auf der Leiste|Personnage sur la barre|Personaje en la barra|Personaggio sulla barra|Personagem na barra|Figuur op de balk|Postava na panelu|Postava na paneli|Персонаж на панелі|Персонаж на панели|Çubuktaki karakter|任务栏角色
+Wróżka|Fairy|Fee|Fée|Hada|Fata|Fada|Fee|Víla|Víla|Фея|Фея|Peri|仙女
+Bez postaci|No character|Keine Figur|Sans personnage|Sin personaje|Nessun personaggio|Sem personagem|Geen figuur|Bez postavy|Bez postavy|Без персонажа|Без персонажа|Karakter yok|无角色
+Motyw|Theme|Design|Thème|Tema|Tema|Tema|Thema|Motiv|Motív|Тема|Тема|Tema|主题
+Klasyczny|Classic|Klassisch|Classique|Clásico|Classico|Clássico|Klassiek|Klasický|Klasický|Класична|Классическая|Klasik|经典
+Ocean|Ocean|Ozean|Océan|Océano|Oceano|Oceano|Oceaan|Oceán|Oceán|Океан|Океан|Okyanus|海洋
+Las|Forest|Wald|Forêt|Bosque|Bosco|Floresta|Bos|Les|Les|Ліс|Лес|Orman|森林
+Zachód słońca|Sunset|Abendrot|Couchant|Atardecer|Tramonto|Pôr do sol|Avondrood|Západ slunce|Západ slnka|Захід сонця|Закат|Gün batımı|日落
+Notatka|Note|Notiz|Note|Nota|Nota|Nota|Notitie|Poznámka|Poznámka|Нотатка|Заметка|Not|便笺
+Kliknij, aby pisać|Click to write|Zum Schreiben klicken|Cliquez pour écrire|Haz clic para escribir|Fai clic per scrivere|Clique para escrever|Klik om te schrijven|Kliknutím začněte psát|Kliknutím začnite písať|Натисніть, щоб писати|Нажмите, чтобы писать|Yazmak için tıklayın|点击开始书写
+Zapisuje się sama|Saved automatically|Wird automatisch gespeichert|Enregistrement automatique|Se guarda automáticamente|Salvataggio automatico|Salva automaticamente|Wordt automatisch opgeslagen|Ukládá se automaticky|Ukladá sa automaticky|Зберігається автоматично|Сохраняется автоматически|Otomatik kaydedilir|自动保存
+Minutnik|Timer|Timer|Minuteur|Temporizador|Timer|Temporizador|Timer|Minutka|Časovač|Таймер|Таймер|Zamanlayıcı|计时器
+Uruchom|Start|Starten|Démarrer|Iniciar|Avvia|Iniciar|Starten|Spustit|Spustiť|Запустити|Запустить|Başlat|开始
+Wznów|Resume|Fortsetzen|Reprendre|Reanudar|Riprendi|Retomar|Hervatten|Pokračovat|Pokračovať|Продовжити|Продолжить|Devam et|继续
+Zatrzymaj|Stop|Stoppen|Arrêter|Detener|Ferma|Parar|Stoppen|Zastavit|Zastaviť|Зупинити|Остановить|Durdur|停止
+Czas minął|Time’s up|Zeit abgelaufen|Temps écoulé|Tiempo cumplido|Tempo scaduto|Tempo esgotado|Tijd is om|Čas vypršel|Čas vypršal|Час вийшов|Время вышло|Süre doldu|时间到
+Jak to działa|How it works|So funktioniert es|Comment ça marche|Cómo funciona|Come funziona|Como funciona|Zo werkt het|Jak to funguje|Ako to funguje|Як це працює|Как это работает|Nasıl çalışır|使用方法
+Podgląd okien (Alt+Tab)|Window previews (Alt+Tab)|Fenstervorschau (Alt+Tab)|Aperçu des fenêtres (Alt+Tab)|Vista de ventanas (Alt+Tab)|Anteprima finestre (Alt+Tab)|Prévia das janelas (Alt+Tab)|Venstervoorbeeld (Alt+Tab)|Náhled oken (Alt+Tab)|Náhľad okien (Alt+Tab)|Перегляд вікон (Alt+Tab)|Просмотр окон (Alt+Tab)|Pencere önizleme (Alt+Tab)|窗口预览（Alt+Tab）
+Wpisz swoje miasto i naciśnij Enter albo włącz lokalizację w Windows. Pogodę podaje serwis Open-Meteo.|Type your city and press Enter, or turn on location in Windows. Weather comes from Open-Meteo.|Geben Sie Ihre Stadt ein und drücken Sie Enter, oder schalten Sie den Standort in Windows ein. Das Wetter liefert Open-Meteo.|Saisissez votre ville et appuyez sur Entrée, ou activez la localisation dans Windows. Météo fournie par Open-Meteo.|Escribe tu ciudad y pulsa Intro, o activa la ubicación en Windows. El tiempo lo ofrece Open-Meteo.|Scrivi la tua città e premi Invio, oppure attiva la posizione in Windows. Meteo fornito da Open-Meteo.|Digite sua cidade e pressione Enter ou ative a localização no Windows. A previsão vem do Open-Meteo.|Typ je plaats en druk op Enter, of zet locatie aan in Windows. Het weer komt van Open-Meteo.|Zadejte město a stiskněte Enter, nebo zapněte polohu ve Windows. Počasí poskytuje Open-Meteo.|Zadajte mesto a stlačte Enter, alebo zapnite polohu vo Windows. Počasie poskytuje Open-Meteo.|Введіть своє місто й натисніть Enter або ввімкніть розташування у Windows. Погоду надає Open-Meteo.|Введите свой город и нажмите Enter или включите местоположение в Windows. Погоду предоставляет Open-Meteo.|Şehrinizi yazıp Enter tuşuna basın veya Windows’ta konumu açın. Hava durumu Open-Meteo’dan gelir.|输入城市并按 Enter，或在 Windows 中开启位置服务。天气数据由 Open-Meteo 提供。
+Twoja lokalizacja|Your location|Ihr Standort|Votre position|Tu ubicación|La tua posizione|Sua localização|Je locatie|Vaše poloha|Vaša poloha|Ваше місце|Ваше местоположение|Konumunuz|您的位置
+Menu Start by Paker|Start Menu by Paker|Startmenü by Paker|Menu Démarrer by Paker|Menú Inicio by Paker|Menu Start by Paker|Menu Iniciar by Paker|Startmenu by Paker|Nabídka Start by Paker|Ponuka Štart by Paker|Меню «Пуск» by Paker|Меню «Пуск» by Paker|Başlat Menüsü by Paker|开始菜单 by Paker

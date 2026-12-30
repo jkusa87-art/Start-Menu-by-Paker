@@ -1,7 +1,8 @@
 # Składniki / Components
 
-Menu Start by Paker © 2026 PakerSoft (pakersoft.com), GPL v3. Kod napisany od zera; nie zawiera kodu Classic Shell ani Open-Shell.
+Menu Start i Pasek Zadań by Paker © 2026 PakerSoft (pakersoft.com), GPL v3. Kod napisany od zera; nie zawiera kodu Classic Shell ani Open-Shell. Pomysł na pasek z wyspami i kapsułą podsunął m.in. otwarty projekt [Solis](https://github.com/canraenn9/solis); jego kodu ani grafik tu nie ma.
 
+- Pogoda na pasku: [Open-Meteo.com](https://open-meteo.com/), dane na licencji CC BY 4.0
 - Biblioteki uruchomieniowe GCC (libgcc, libstdc++) – GPL v3 z wyjątkiem GCC Runtime Library Exception 3.1
 - mingw-w64, w tym winpthreads – licencje mingw-w64 (ZPL 2.1, MIT i BSD)
 - Instalator: NSIS – licencja zlib/libpng

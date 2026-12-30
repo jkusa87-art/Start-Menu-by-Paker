@@ -17,22 +17,45 @@ jobs:
         with: { name: windows, path: dist, if-no-files-found: error }
   windows:
     needs: build
-    runs-on: windows-latest
-    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { test: menu, os: windows-latest, skrypt: windows.ps1 }
+          - { test: pasek, os: windows-2025, skrypt: pasek.ps1 }
+          - { test: pasek, os: windows-2022, skrypt: pasek.ps1 }
+          - { test: razem, os: windows-2025, skrypt: razem.ps1 }
+    name: ${{ matrix.test }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: windows, path: dist }
       - name: Instalacja, działanie, aktualizacja, odinstalowanie
         shell: pwsh
-        run: ./test/windows.ps1 -Setup "$PWD\dist\MenuStart-Windows.exe"
+        run: ./test/${{ matrix.skrypt }} -Setup "$PWD\dist\MenuStart-Windows.exe"
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: dowody, path: win }
-      - name: Podgląd zrzutów rozmiaru w dzienniku
+        with: { name: 'dowody-${{ matrix.test }}-${{ matrix.os }}', path: win }
+      - name: Ekrany do instrukcji (gdy opis zmiany zawiera [ekrany])
+        if: matrix.os == 'windows-2025' && matrix.test == 'pasek' && contains(github.event.head_commit.message, '[ekrany]')
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/program/PasekZadan.exe "/ekrany `"$PWD\ekrany`"" -PassThru -Wait
+          if ($p.ExitCode) { throw "Ekrany: $($p.ExitCode)" }
+      - if: matrix.os == 'windows-2025' && matrix.test == 'pasek' && contains(github.event.head_commit.message, '[ekrany]')
+        uses: actions/upload-artifact@v4
+        with: { name: ekrany, path: ekrany, if-no-files-found: error }
+      - name: Podgląd zrzutów w dzienniku
         if: always() && startsWith(github.ref, 'refs/heads/test-')
         shell: pwsh
-        run: Get-ChildItem win/27*.png, win/28*.png, win/29*.png, win/3*.png | ForEach-Object { $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); for ($k = 0; $k -lt $b.Length; $k += 8000) { Write-Host "IMG $($_.BaseName) $($b.Substring($k, [Math]::Min(8000, $b.Length - $k)))" } }
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $c = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          $e = New-Object System.Drawing.Imaging.EncoderParameters 1; $e.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 72L
+          $f = @{ menu = '01-*', '02-*', '11-*'; pasek = '02-*', '21-*', '22-*', 'blad-*'; razem = , '*' }['${{ matrix.test }}']
+          Get-ChildItem win/* -Include ($f | ForEach-Object { "$_.png" }) | ForEach-Object { $i = [System.Drawing.Image]::FromFile($_.FullName); $m = New-Object System.IO.MemoryStream; $i.Save($m, $c, $e); $b = [Convert]::ToBase64String($m.ToArray()); for ($k = 0; $k -lt $b.Length; $k += 8000) { Write-Host "IMG $($_.BaseName) $($b.Substring($k, [Math]::Min(8000, $b.Length - $k)))" } }
   menedzer: # opublikowane wydanie w opublikowanym Menedżerze; nie blokuje budowania
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/test-')
     runs-on: windows-latest
@@ -45,6 +68,17 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: menedzer, path: men }
+  ekrany:
+    needs: windows
+    if: contains(github.event.head_commit.message, '[ekrany]')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ekrany, path: ekrany }
+      - run: |
+          sudo apt-get update && sudo apt-get install -y webp
+          cd ekrany && for f in */*.png; do cwebp -quiet -q 80 -m 6 "$f" -o "${f%.png}.webp" && rm "$f"; done
+          tar c . | base64 -w 8000 | sed 's/^/EKR /'
   publish:
     needs: windows
     if: startsWith(github.ref, 'refs/heads/wydaj-v') && github.event_name != 'pull_request'
@@ -64,5 +98,5 @@ jobs:
           [[ "$GITHUB_REF_NAME" == "wydaj-$tag" ]]
           if gh release view "$tag" >/dev/null 2>&1; then echo 'Wydanie już istnieje'; exit 1; fi
           (cd dist && sha256sum -c SHA256SUMS.txt)
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Menu Start by Paker $tag" --notes-file RELEASE.md dist/MenuStart-Windows.exe dist/SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Menu Start i Pasek Zadań by Paker $tag" --notes-file RELEASE.md dist/MenuStart-Windows.exe dist/SHA256SUMS.txt
           gh release edit "$tag" --draft=false --latest

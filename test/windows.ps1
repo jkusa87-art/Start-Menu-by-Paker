@@ -45,7 +45,7 @@ Invoke-WebRequest 'https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/d
 Start-Process "$env:RUNNER_TEMP\stara.exe" '/S' -Wait; Check 'wersja 0.1.0 zainstalowana' ((Get-ItemProperty $key).DisplayVersion -eq '0.1.0')
 Start-Process $Setup '/S' -Wait; Start-Sleep 6
 Check 'po cichej instalacji menu dziala' ($null -ne (Get-Process MenuStart -ErrorAction SilentlyContinue)); Check 'autostart wlaczony domyslnie' ((Get-ItemProperty $runKey).PakerMenuStart -like '*MenuStart.exe*/background'); Start-Process $exe '/exit' -Wait; Start-Sleep 1; Remove-Item $data
-Check 'pliki' (Test-Path $exe); Check 'rejestr' ((Get-ItemProperty $key).DisplayVersion -eq $v); Check 'skrot' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Menu Start by Paker.lnk")
+Check 'pliki' (Test-Path $exe); Check 'rejestr' ((Get-ItemProperty $key).DisplayVersion -eq $v); Check 'skrot' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Menu Start i Pasek Zadań by Paker.lnk"); Check "sam wybor: menu, bo wczesniej bylo tylko menu" ((Get-ItemProperty "HKLM:\Software\Paker\MenuPasek").Wybor -eq 1 -and -not (Get-Process PasekZadan -ErrorAction SilentlyContinue))
 Set-Content "$env:TEMP\proba.txt" 'x'; Invoke-Item "$env:TEMP\proba.txt"; Start-Sleep 6; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 $p = Start-Process $exe "/selftest `"$PWD\$Out\selftest.txt`"" -PassThru -Wait; Check 'testy wewnetrzne' ($p.ExitCode -eq 0); Get-Content "$Out\selftest.txt"
 
