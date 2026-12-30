@@ -276,11 +276,14 @@ static bool rescan() { // true = cos sie zmienilo
 // ---------- pasek Windows: chowanie i pewny powrot ----------
 static HWND g_host, g_real; static HWINEVENTHOOK g_showHook;
 static HWND realTray() { HWND h = 0; while ((h = FindWindowExW(0, h, L"Shell_TrayWnd", 0))) { DWORD p = 0; GetWindowThreadProcessId(h, &p); if (lower(PathFindFileNameW(exeOf(p).c_str())) == L"explorer.exe") return h; } return 0; }
+static void secTrays(bool show) { // paski Windows na pozostalych ekranach
+    HWND h = 0; while ((h = FindWindowExW(0, h, L"Shell_SecondaryTrayWnd", 0))) { if ((IsWindowVisible(h) != 0) == show) continue; DWORD p = 0; GetWindowThreadProcessId(h, &p); if (lower(PathFindFileNameW(exeOf(p).c_str())) == L"explorer.exe") ShowWindowAsync(h, show ? SW_SHOWNA : SW_HIDE); }
+}
 static UINT abm(HWND tray, DWORD msg, LPARAM l = 0) { APPBARDATA a = { sizeof a }; a.hWnd = tray; a.lParam = l; return (UINT)SHAppBarMessage(msg, &a); }
 static void restoreTaskbar() { // dziala takze z procesu straznika
-    HWND t = realTray(); if (t) { DWORD old = regDw(MYKEY, L"TrayState", 0); abm(t, ABM_SETSTATE, old == ABS_AUTOHIDE ? ABS_AUTOHIDE : ABS_ALWAYSONTOP); ShowWindowAsync(t, SW_SHOW); regSet(MYKEY, L"Active", 0); } // bez Eksploratora zostaje Active = 1 i sprawe konczy straznik
+    HWND t = realTray(); if (t) { DWORD old = regDw(MYKEY, L"TrayState", 0); abm(t, ABM_SETSTATE, old == ABS_AUTOHIDE ? ABS_AUTOHIDE : ABS_ALWAYSONTOP); ShowWindowAsync(t, SW_SHOW); secTrays(true); regSet(MYKEY, L"Active", 0); } // bez Eksploratora zostaje Active = 1 i sprawe konczy straznik
 }
-static void CALLBACK onShow(HWINEVENTHOOK, DWORD, HWND h, LONG o, LONG, DWORD, DWORD) { if (o == OBJID_WINDOW && h == g_real) ShowWindowAsync(h, SW_HIDE); } // np. po klawiszu Windows
+static void CALLBACK onShow(HWINEVENTHOOK, DWORD, HWND h, LONG o, LONG, DWORD, DWORD) { if (o == OBJID_WINDOW && (h == g_real || (g_s.multi && classOf(h) == L"Shell_SecondaryTrayWnd"))) ShowWindowAsync(h, SW_HIDE); } // np. po klawiszu Windows
 static void hideTaskbar() {
     HWND t = realTray(); if (!t) return;
     if (t != g_real) {
@@ -288,6 +291,7 @@ static void hideTaskbar() {
         abm(t, ABM_SETSTATE, ABS_AUTOHIDE); DWORD pid = 0; GetWindowThreadProcessId(t, &pid); if (g_showHook) UnhookWinEvent(g_showHook); g_showHook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, 0, onShow, pid, 0, WINEVENT_OUTOFCONTEXT);
     }
     if (IsWindowVisible(t)) ShowWindowAsync(t, SW_HIDE);
+    secTrays(!g_s.multi);
 }
 static int guard(DWORD pid) { // osobny maly proces: gdy pasek zniknie albo sie zawiesi, wraca pasek Windows
     HANDLE m = CreateMutexW(0, TRUE, L"Local\\PakerTaskbarGuard"); if (GetLastError() == ERROR_ALREADY_EXISTS && WaitForSingleObject(m, 10000) == WAIT_TIMEOUT) return 0;

@@ -29,7 +29,7 @@ static DWORD WINAPI swThread(void*) {
     return 0;
 }
 static void swSetup() { // wlacza albo wylacza zgodnie z ustawieniem
-    g_swUse = g_s.alttab && !g_full; bool need = g_s.alttab || g_s.clip; if (need && !g_swTid) { if (HANDLE t = CreateThread(0, 0, swThread, 0, 0, &g_swTid)) CloseHandle(t); else g_swTid = 0; } else if (!need && g_swTid) { PostThreadMessageW(g_swTid, WM_QUIT, 0, 0); g_swTid = 0; }
+    g_swUse = g_s.alttab && !g_fgFull; bool need = g_s.alttab || g_s.clip; if (need && !g_swTid) { if (HANDLE t = CreateThread(0, 0, swThread, 0, 0, &g_swTid)) CloseHandle(t); else g_swTid = 0; } else if (!need && g_swTid) { PostThreadMessageW(g_swTid, WM_QUIT, 0, 0); g_swTid = 0; }
 }
 
 // ---------- kolejnosc okien: ostatnio uzywane pierwsze ----------
@@ -138,6 +138,7 @@ static void swTick() { // co 150 ms: puszczony Alt, zamkniete okna
     g_swSel = min(g_swSel, (int)g_sw.size() - 1); if (g_swShown) { swFit(); swDraw(); }
 }
 static LRESULT CALLBACK swProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    Na na(0);
     switch (m) {
     case WM_MOUSEACTIVATE: return MA_NOACTIVATE; case WM_ERASEBKGND: return 1; case WM_CLOSE: return 0;
     case WM_PAINT: { PAINTSTRUCT p; HDC dc = BeginPaint(h, &p); if (g_swL.dc) BitBlt(dc, 0, 0, g_swL.w, g_swL.ht, g_swL.dc, 0, 0, SRCCOPY); EndPaint(h, &p); return 0; }

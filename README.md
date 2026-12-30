@@ -16,7 +16,7 @@
 
 **Wygodniejsze menu Start i ładniejszy pasek zadań.**
 
-Klasyczne menu Start i ładniejszy pasek zadań w jednym programie. Instalujesz oba albo tylko jedno. Wyszukiwarka bez internetu, sześć wspólnych motywów, muzyka, pogoda, kalendarz i podgląd okien. 14 języków. Wersja testowa. Działa jako osobny program i nie zmienia plików systemu. Gdy go zamkniesz, od razu wraca zwykły pasek Windows, także po awarii programu. Styl „Lekki” jest dla słabszych komputerów. Zastępuje pasek na głównym ekranie; na pozostałych zostaje pasek Windows. Shift + klawisz Windows otwiera zwykłe menu, a po zamknięciu programu wraca ono od razu.
+Klasyczne menu Start i ładniejszy pasek zadań w jednym programie. Instalujesz oba albo tylko jedno. Wyszukiwarka bez internetu, sześć wspólnych motywów, muzyka, pogoda, kalendarz i podgląd okien. 14 języków. Wersja testowa. Działa jako osobny program i nie zmienia plików systemu. Gdy go zamkniesz, od razu wraca zwykły pasek Windows, także po awarii programu. Styl „Lekki” jest dla słabszych komputerów. Zastępuje pasek na wszystkich monitorach albo tylko na głównym. Shift + klawisz Windows otwiera zwykłe menu, a po zamknięciu programu wraca ono od razu.
 
 ## 📥 Pobierz
 
@@ -110,13 +110,14 @@ Shift + klawisz Windows albo Shift + kliknięcie Start otwiera zwykłe menu syst
 - szybkie ustawienia: głośność, jasność, tryb ciemny, sieć, Bluetooth, zrzut ekranu, blokada
 - stan sprzętu: procesor, pamięć, dysk i jego zdrowie, bateria i jej kondycja
 - podgląd okien pod Alt+Tab: ostatnio używane okna z żywym podglądem, wybór klawiszami albo myszą, zamykanie krzyżykiem lub klawiszem Delete
+- pasek na każdym monitorze (można wyłączyć); okienka otwierają się tam, gdzie klikniesz
 - historia schowka pod Win+V (do włączenia w ustawieniach): ostatnio skopiowane teksty i obrazy, wklejanie klawiszami albo myszą, przypinanie ważnych wpisów
 - przypinanie programów, kolejność zmieniana myszą, lista okien, ikony programów działających w tle
 
 ## Warto wiedzieć
 
 - Program działa osobno: nie zmienia plików systemu ani `explorer.exe`. Po zamknięciu wraca menu systemowe i pasek Windows, także po awarii. Menu i pasek to dwa procesy, więc awaria jednego nie wyłącza drugiego.
-- Pasek jest na głównym ekranie, a na pozostałych zostaje pasek Windows.
+- Ikony programów przy zegarze i postać są tylko na głównym ekranie. Gdy wyłączysz pasek na wszystkich ekranach, na pozostałych zostaje pasek Windows.
 - Podgląd okien pod Alt+Tab wyłączysz w ustawieniach. W grach i filmach na pełnym ekranie oraz wtedy, gdy na wierzchu jest program uruchomiony jako administrator, działa zwykłe Alt+Tab z Windows. Zwinięte okna są pokazane dużą ikoną.
 - Historia schowka jest domyślnie wyłączona. Trzyma w pamięci do 30 wpisów i znika po zamknięciu programu; na dysku są tylko przypięte wpisy, zaszyfrowane. Skopiowanych plików nie pamięta, a tekst oznaczony przez menedżer haseł jako poufny pomija. Gdy na wierzchu jest program uruchomiony jako administrator albo gra na pełnym ekranie, Win+V otwiera historię schowka Windows.
 - Ikony programów uruchomionych jako administrator mogą nie reagować na kliknięcie.

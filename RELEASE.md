@@ -1,15 +1,15 @@
-## 0.11.0 (wersja testowa)
+## 0.12.0 (wersja testowa)
 
-Historia schowka na pasku. Włącz ją w ustawieniach paska albo w szybkich ustawieniach, a potem naciśnij Win+V.
+Pasek na wszystkich monitorach.
 
-- Pokazuje do 30 ostatnio skopiowanych tekstów i obrazów. Enter albo kliknięcie wkleja wpis do okna, w którym pracujesz, a Shift+Enter wkleja sam tekst, bez formatowania.
-- Ważne wpisy przypniesz pinezką. Zostają po ponownym uruchomieniu i są zapisane w zaszyfrowanym pliku.
-- Reszta historii jest tylko w pamięci i znika po zamknięciu programu. Hasła oznaczone przez menedżery haseł jako poufne są pomijane.
-- Dopóki historia jest wyłączona, Win+V działa jak zwykle w Windows.
+- Każdy ekran ma własny pasek: Start, programy, kapsułę, pogodę, stan sprzętu, szybkie ustawienia, zegar i „Pokaż pulpit”. Ikony przy zegarze i postać są tylko na głównym.
+- Okienka i menu otwierają się na tym ekranie, na którym klikniesz. Każdy pasek ma skalę swojego monitora.
+- Film albo gra na pełnym ekranie na jednym monitorze zostaje bez paska, także gdy pracujesz na drugim.
+- Wyłączysz to w ustawieniach paska przyciskiem „Pasek na wszystkich ekranach” (widać go przy co najmniej dwóch monitorach). Wtedy na pozostałych ekranach zostaje pasek Windows.
 
-Clipboard history on the taskbar. Turn it on in the taskbar settings or in the quick settings, then press Win+V.
+The taskbar on every monitor.
 
-- It shows up to 30 recently copied texts and images. Enter or a click pastes the item into the window you are working in, and Shift+Enter pastes plain text without formatting.
-- Pin the items you need often. They stay after a restart and are saved in an encrypted file.
-- The rest of the history is kept only in memory and is gone when the program closes. Passwords that password managers mark as confidential are skipped.
-- While the history is off, Win+V works as usual in Windows.
+- Each display has its own bar with Start, programs, the capsule, weather, hardware status, quick settings, clock and Show desktop. The icons next to the clock and the character are only on the main one.
+- Panels and menus open on the display where you click. Each bar uses the scale of its own monitor.
+- A full-screen movie or game on one monitor stays without the bar, even while you work on the other.
+- You can turn this off in the taskbar settings with “Bar on all displays” (shown when there are at least two monitors). The other displays then keep the Windows taskbar.
