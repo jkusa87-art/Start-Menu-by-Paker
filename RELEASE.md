@@ -1,17 +1,15 @@
-## 0.10.0 (wersja testowa)
+## 0.11.0 (wersja testowa)
 
-Menu Start i Pasek Zadań to teraz jedna aplikacja. Instalator pyta, co podmienić: menu, pasek czy oba. Wybór zmienisz później w ustawieniach.
+Historia schowka na pasku. Włącz ją w ustawieniach paska albo w szybkich ustawieniach, a potem naciśnij Win+V.
 
-- Osobny Pasek Zadań sam przechodzi do wspólnej aplikacji. Ustawienia i przypięte programy zostają, a kto miał tylko menu albo tylko pasek, dalej ma tylko to.
-- Motyw, kolor, tryb i język są wspólne. Menu dostało sześć motywów paska, wybierzesz je w nowej zakładce „Wygląd”.
-- Menu i pasek działają osobno: awaria jednego nie wyłącza drugiego.
-- Gdy Eksplorator Windows padnie i sam nie wróci, zamknięcie paska uruchamia go ponownie, więc nie zostaniesz bez paska.
-- Puste ikony programów w menu są wczytywane ponownie, z innego rozmiaru.
+- Pokazuje do 30 ostatnio skopiowanych tekstów i obrazów. Enter albo kliknięcie wkleja wpis do okna, w którym pracujesz, a Shift+Enter wkleja sam tekst, bez formatowania.
+- Ważne wpisy przypniesz pinezką. Zostają po ponownym uruchomieniu i są zapisane w zaszyfrowanym pliku.
+- Reszta historii jest tylko w pamięci i znika po zamknięciu programu. Hasła oznaczone przez menedżery haseł jako poufne są pomijane.
+- Dopóki historia jest wyłączona, Win+V działa jak zwykle w Windows.
 
-The Start menu and the taskbar are now one app. The installer asks what to replace: the menu, the taskbar or both. You can change this later in the settings.
+Clipboard history on the taskbar. Turn it on in the taskbar settings or in the quick settings, then press Win+V.
 
-- The separate Taskbar moves to the shared app by itself. Settings and pinned programs are kept, and if you had only the menu or only the taskbar, it stays that way.
-- Theme, color, mode and language are shared. The menu now has the six taskbar themes, on the new “Appearance” tab.
-- The menu and the taskbar run separately: if one crashes, the other keeps working.
-- If Windows Explorer crashes and does not come back by itself, closing the taskbar starts it again, so you are never left without one.
-- Empty program icons in the menu are loaded again, from another size.
+- It shows up to 30 recently copied texts and images. Enter or a click pastes the item into the window you are working in, and Shift+Enter pastes plain text without formatting.
+- Pin the items you need often. They stay after a restart and are saved in an encrypted file.
+- The rest of the history is kept only in memory and is gone when the program closes. Passwords that password managers mark as confidential are skipped.
+- While the history is off, Win+V works as usual in Windows.

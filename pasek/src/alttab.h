@@ -1,11 +1,12 @@
 // Pasek Zadan by Paker - podglad okien pod Alt+Tab
-// Skrot przejmuje hak klawiatury w osobnym watku. Reaguje tylko na Alt+Tab i na kilka klawiszy, gdy okno przelaczania jest otwarte; niczego nie zapisuje.
+// Skrot przejmuje hak klawiatury w osobnym watku. Reaguje tylko na Alt+Tab, Win+V (gdy historia schowka jest wlaczona) i na kilka klawiszy, gdy okno przelaczania jest otwarte; niczego nie zapisuje.
 // Gdy program stoi, gra zajmuje caly ekran albo na wierzchu jest okno administratora, dziala zwykle Alt+Tab z Windows.
 #pragma once
 enum { S_NEXT, S_PREV, S_LEFT, S_RIGHT, S_UP, S_DOWN, S_CLOSE, S_GO, S_ESC }; static const UINT WM_SWITCH = WM_APP + 9;
 static std::atomic<bool> g_swUse{ false }, g_swAct{ false }; static std::atomic<int> g_swWait{ 0 }; static DWORD g_swTid;
 static void swSend(int c) { g_swWait++; if (!PostMessageW(g_main, WM_SWITCH, c, 0)) g_swWait--; }
 static int swCmd(DWORD v, bool shift) { return v == VK_TAB ? shift ? S_PREV : S_NEXT : v == VK_LEFT ? S_LEFT : v == VK_RIGHT ? S_RIGHT : v == VK_UP ? S_UP : v == VK_DOWN ? S_DOWN : v == VK_DELETE ? S_CLOSE : v == VK_RETURN || v == VK_SPACE ? S_GO : v == VK_ESCAPE ? S_ESC : -1; }
+static void swBlank() { INPUT i[2] = {}; for (auto& x : i) { x.type = INPUT_KEYBOARD; x.ki.wVk = 0xE8; } i[1].ki.dwFlags = KEYEVENTF_KEYUP; SendInput(2, i, sizeof(INPUT)); } // pusty klawisz: po samym Alt programy otwieralyby swoje menu, a po samym Win otwieraloby sie menu Start
 static LRESULT CALLBACK swKey(int code, WPARAM w, LPARAM l) {
     static bool ate[256]; if (code != HC_ACTION) return CallNextHookEx(0, code, w, l);
     auto& k = *(KBDLLHOOKSTRUCT*)l; bool up = k.flags & LLKHF_UP; DWORD v = k.vkCode & 255; auto held = [](int c) { return GetAsyncKeyState(c) < 0; };
@@ -14,8 +15,10 @@ static LRESULT CALLBACK swKey(int code, WPARAM w, LPARAM l) {
         if (v == VK_MENU || v == VK_LMENU || v == VK_RMENU) { if (!up) return 1; g_swAct = false; swSend(S_GO); }
         else if (!up) { int c = swCmd(v, held(VK_SHIFT)); if (c >= 0) { ate[v] = true; if (c == S_ESC || c == S_GO) g_swAct = false; swSend(c); return 1; } }
     } else if (!up && v == VK_TAB && (k.flags & LLKHF_ALTDOWN) && g_swUse && g_swWait < 8 && !held(VK_CONTROL) && !held(VK_LWIN) && !held(VK_RWIN)) {
-        ate[v] = g_swAct = true; INPUT i[2] = {}; for (auto& x : i) { x.type = INPUT_KEYBOARD; x.ki.wVk = 0xE8; } i[1].ki.dwFlags = KEYEVENTF_KEYUP; SendInput(2, i, sizeof(INPUT)); // pusty klawisz: po samym Alt programy otwieralyby swoje menu
+        ate[v] = g_swAct = true; swBlank();
         swSend(held(VK_SHIFT) ? S_PREV : S_NEXT); return 1;
+    } else if (!up && v == 'V' && g_clUse && (held(VK_LWIN) || held(VK_RWIN)) && !held(VK_CONTROL) && !held(VK_SHIFT) && !held(VK_MENU)) { // trzymany klawisz powtarza sie, ale okienko otwieramy raz
+        if (!ate[v]) { ate[v] = true; swBlank(); PostMessageW(g_main, WM_REMOTE, 7, 0); } return 1;
     }
     return CallNextHookEx(0, code, w, l);
 }
@@ -26,7 +29,7 @@ static DWORD WINAPI swThread(void*) {
     return 0;
 }
 static void swSetup() { // wlacza albo wylacza zgodnie z ustawieniem
-    g_swUse = g_s.alttab && !g_full; if (g_s.alttab && !g_swTid) { if (HANDLE t = CreateThread(0, 0, swThread, 0, 0, &g_swTid)) CloseHandle(t); else g_swTid = 0; } else if (!g_s.alttab && g_swTid) { PostThreadMessageW(g_swTid, WM_QUIT, 0, 0); g_swTid = 0; }
+    g_swUse = g_s.alttab && !g_full; bool need = g_s.alttab || g_s.clip; if (need && !g_swTid) { if (HANDLE t = CreateThread(0, 0, swThread, 0, 0, &g_swTid)) CloseHandle(t); else g_swTid = 0; } else if (!need && g_swTid) { PostThreadMessageW(g_swTid, WM_QUIT, 0, 0); g_swTid = 0; }
 }
 
 // ---------- kolejnosc okien: ostatnio uzywane pierwsze ----------

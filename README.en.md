@@ -110,12 +110,14 @@ Shift + the Windows key or Shift + clicking Start opens the regular system menu.
 - quick settings: volume, brightness, dark mode, network, Bluetooth, screenshot, lock
 - hardware status: processor, memory, disk and its health, battery and its condition
 - window previews on Alt+Tab: live pictures of recent windows, chosen with keys or the mouse, closed with the cross or Delete
+- clipboard history on Win+V (turn it on in the settings): recently copied texts and images, pasted with keys or the mouse, with pinning for the ones you need often
 - pinned programs you can reorder with the mouse, window list, icons of background programs
 
 ## Good to know
 
 - The bar appears on the main screen; other screens keep the Windows taskbar.
 - Window previews on Alt+Tab can be switched off in the settings. In full-screen games and videos, and when a program run as administrator is in front, the regular Windows Alt+Tab works. Minimized windows are shown as a large icon.
+- Clipboard history is off by default. It keeps up to 30 items in memory and is gone when the program closes; only pinned items are on disk, encrypted. It does not remember copied files, and it skips text that a password manager marks as confidential. When a program run as administrator or a full-screen game is in front, Win+V opens the Windows clipboard history.
 - Icons of programs run as administrator may not respond to clicks.
 - There is no processor temperature, because Windows does not provide it without a driver. Disk temperature and wear are shown for NVMe drives.
 
