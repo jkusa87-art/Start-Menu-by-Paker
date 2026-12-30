@@ -409,7 +409,7 @@ static int g_skin; // motyw naprawde uzyty (0 przy wysokim kontrascie)
 static void setTheme() {
     bool d = g_s.theme == 2 || (g_s.theme == 0 && !regDw(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", 1));
     HIGHCONTRASTW hc = { sizeof hc, 0, 0 }; bool con = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON); int sk = con ? 0 : (int)g_s.skin; const Skin& z = SKIN[sk];
-    COLORREF ac = sk && g_s.own ? d ? z.ad : z.al : g_s.color == 1 ? d ? RGB(64, 138, 240) : RGB(29, 111, 216) : ACC[g_s.color]; g_skin = sk;
+    COLORREF ac = sk && g_s.own ? d ? z.ad : z.al : g_s.color == 1 && !sk ? d ? RGB(64, 138, 240) : RGB(29, 111, 216) : ACC[g_s.color]; g_skin = sk;
     if (d) g_t = { RGB(30,37,50), RGB(43,52,68), RGB(255,255,255), RGB(160,170,186), RGB(48,59,78), RGB(54,64,82), ac, true };
     else g_t = { RGB(255,255,255), RGB(236,240,246), RGB(30,36,43), RGB(94,106,124), RGB(233,241,251), RGB(221,227,236), ac, false };
     if (sk) { const COLORREF W = RGB(255, 255, 255); COLORREF x = d ? z.d1 : z.l1; // karta troche jasniejsza od tla motywu, napisy bez zmian
@@ -1007,7 +1007,7 @@ static void paintSet(HDC dc, RECT rc) {
             int x = c.r.left + S(12), y = (c.r.top + c.r.bottom - d) / 2; Gdiplus::Pen p(Gdiplus::Color(GetRValue(g_t.text), GetGValue(g_t.text), GetBValue(g_t.text)), (float)max(1.2, 1.5 * g_k)); gp.DrawRectangle(&p, x, y, d, d); if (on) { gp.DrawLine(&p, x + d * 2 / 10, y + d / 2, x + d * 4 / 10, y + d * 7 / 10); gp.DrawLine(&p, x + d * 4 / 10, y + d * 7 / 10, x + d * 8 / 10, y + d * 3 / 10); }
             ws t = T(L"Pasek Zadań by Paker", L"Taskbar by Paker"); RECT q = { x + d + S(8), c.r.top, c.r.right - S(6), c.r.bottom }; text(dc, t, q, g_t.text, textW(dc, t, sb) > q.right - q.left ? s : sb); continue; }
         if (c.o == O_SKIN) { skinTile(dc, gp, c, sb, s); continue; }
-        if (c.o == O_COL) { bool on = c.v == 5 ? g_s.own != 0 : g_s.color == c.v && !(g_s.skin && g_s.own); COLORREF q = c.v == 5 ? g_t.dark ? SKIN[g_s.skin].ad : SKIN[g_s.skin].al : c.v == 1 ? g_t.dark ? RGB(64, 138, 240) : RGB(29, 111, 216) : ACC[c.v]; RECT z = c.r;
+        if (c.o == O_COL) { bool on = c.v == 5 ? g_s.own != 0 : g_s.color == c.v && !(g_s.skin && g_s.own); COLORREF q = c.v == 5 ? g_t.dark ? SKIN[g_s.skin].ad : SKIN[g_s.skin].al : c.v == 1 && !g_s.skin ? g_t.dark ? RGB(64, 138, 240) : RGB(29, 111, 216) : ACC[c.v]; RECT z = c.r;
             if (on) { rr(dc, z, S(21), g_t.text); InflateRect(&z, -S(2), -S(2)); rr(dc, z, S(19), g_t.bg); } z = c.r; InflateRect(&z, -S(4), -S(4)); rr(dc, z, S(17), q); if (on) { int cx = (z.left + z.right) / 2, cy = (z.top + z.bottom) / 2; lines(dc, { { cx - S(6), cy }, { cx - S(2), cy + S(4) }, { cx + S(6), cy - S(5) } }, onAccent(q), 2.4); } continue; }
         if (c.o == O_TAB) { bool on = g_tab == c.v; ws t = c.v == 2 ? T(L"Wygląd", L"Appearance") : c.v ? T(L"Ustawienia programu", L"Program settings") : T(L"Ustawienia", L"Settings"); text(dc, t, c.r, on ? g_t.text : g_t.dim, textW(dc, t, sb) > c.r.right - c.r.left - S(8) ? s : sb, DT_CENTER); if (on) rr(dc, { c.r.left + S(8), c.r.bottom - S(4), c.r.right - S(8), c.r.bottom - S(1) }, S(1), g_t.accent); continue; }
         if (c.o == O_THEME || c.o == O_LNG) { // jednakowe przyciski trybu i jezyka, jak w innych programach Paker
