@@ -43,7 +43,7 @@ using std::min; using std::max;
 #include <climits>
 #include "paker-wersja.h"
 typedef std::wstring ws;
-#define VER L"0.8.3"
+#define VER L"0.9.0"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -71,11 +71,11 @@ static std::atomic<bool> g_paused{ false };
 
 // ---------- ustawienia ----------
 struct Settings {
-    std::atomic<int> style{ 0 }, theme{ 0 }, pos{ 0 }, big{ 1 }, winKey{ 1 }, click{ 1 }, frequent{ 1 }, store{ 1 }, size{ 0 }, allFirst{ 0 }, pwr{ 1 }, icon{ 0 }, radial{ 1 }, winMenu{ 1 }, capsule{ 0 }; // icon: ikona przy zegarze, domyslnie ukryta
+    std::atomic<int> style{ 0 }, theme{ 0 }, pos{ 0 }, big{ 1 }, winKey{ 1 }, click{ 1 }, frequent{ 1 }, store{ 1 }, size{ 0 }, allFirst{ 0 }, pwr{ 1 }, icon{ 0 }, radial{ 1 }, winMenu{ 1 }, capsule{ 0 }, zoom{ 100 }; // icon: ikona przy zegarze, domyslnie ukryta
     int capX = INT_MIN, capY = 0; /* srodek i gora kapsuly; INT_MIN = u gory na srodku */ int lang = 0, ad = 0, autoSet = 0; // lang: 0 = jezyk systemu, dalej numer + 1; ad = ktory program na pasku
     int right = 0x7FFF, cw = 0, ch = 0; ULONGLONG since = 0; // wlasny rozmiar; od kiedy oznaczac nowe programy
     std::vector<ws> pins; std::map<ws, int> runs; std::set<ws> hidden; bool first = true;
-} g_s;
+} g_s; static const int ZMIN = 50, ZMAX = 160; // zoom: wielkosc calego menu w procentach, zmieniana za rog
 
 static ws lower(ws s) { if (!s.empty()) CharLowerBuffW(&s[0], (DWORD)s.size()); return s; }
 static ws known(REFKNOWNFOLDERID id) { PWSTR p = 0; ws r; if (SUCCEEDED(SHGetKnownFolderPath(id, 0, 0, &p))) r = p; CoTaskMemFree(p); return r; }
@@ -90,7 +90,7 @@ static void saveCfg() {
     auto n = [&](const char* k, int v) { snprintf(b, 64, "%s=%d\n", k, v); o += b; };
     n("style", g_s.style); n("theme", g_s.theme); n("pos", g_s.pos); n("big", g_s.big); n("winkey", g_s.winKey); n("click", g_s.click);
     n("frequent", g_s.frequent); n("store", g_s.store); n("right", g_s.right); n("lang", g_s.lang); n("ad", g_s.ad);
-    n("size", g_s.size); n("cw", g_s.cw); n("ch", g_s.ch); n("allfirst", g_s.allFirst); n("power", g_s.pwr); n("auto", g_s.autoSet); n("icon", g_s.icon); n("radial", g_s.radial); n("winmenu", g_s.winMenu); n("capsule", g_s.capsule); if (g_s.capX != INT_MIN) { n("capx", g_s.capX); n("capy", g_s.capY); } o += "since=" + std::to_string(g_s.since) + "\n";
+    n("size", g_s.size); n("zoom", g_s.zoom); n("cw", g_s.cw); n("ch", g_s.ch); n("allfirst", g_s.allFirst); n("power", g_s.pwr); n("auto", g_s.autoSet); n("icon", g_s.icon); n("radial", g_s.radial); n("winmenu", g_s.winMenu); n("capsule", g_s.capsule); if (g_s.capX != INT_MIN) { n("capx", g_s.capX); n("capy", g_s.capY); } o += "since=" + std::to_string(g_s.since) + "\n";
     for (auto& p : g_s.pins) o += "pin=" + u8(p) + "\n";
     for (auto& p : g_s.hidden) o += "hide=" + u8(p) + "\n";
     for (auto& p : g_s.runs) { snprintf(b, 64, "run=%d|", p.second); o += b + u8(p.first) + "\n"; }
@@ -109,7 +109,7 @@ static void loadCfg() {
         std::string k = l.substr(0, q), v = l.substr(q + 1); int i = atoi(v.c_str());
         if (k == "capsule") g_s.capsule = i != 0; else if (k == "capx") g_s.capX = i; else if (k == "capy") g_s.capY = i; else if (k == "radial") g_s.radial = i != 0; else if (k == "winmenu") g_s.winMenu = i != 0; else if (k == "style") g_s.style = i == 1; else if (k == "theme") g_s.theme = max(0, min(2, i)); else if (k == "pos") g_s.pos = i == 1; else if (k == "big") g_s.big = i != 0;
         else if (k == "winkey") g_s.winKey = i != 0; else if (k == "click") g_s.click = i != 0; else if (k == "frequent") g_s.frequent = i != 0; else if (k == "store") g_s.store = i != 0;
-        else if (k == "size") g_s.size = max(0, min(2, i)); else if (k == "cw") g_s.cw = max(0, min(5000, i)); else if (k == "ch") g_s.ch = max(0, min(5000, i)); else if (k == "allfirst") g_s.allFirst = i != 0; else if (k == "power") g_s.pwr = i >= 1 && i <= 6 ? i : 1; else if (k == "auto") g_s.autoSet = i != 0; else if (k == "icon") g_s.icon = i != 0; else if (k == "since") g_s.since = strtoull(v.c_str(), 0, 10);
+        else if (k == "zoom") g_s.zoom = max(ZMIN, min(ZMAX, i)); else if (k == "size") g_s.size = max(0, min(2, i)); else if (k == "cw") g_s.cw = max(0, min(5000, i)); else if (k == "ch") g_s.ch = max(0, min(5000, i)); else if (k == "allfirst") g_s.allFirst = i != 0; else if (k == "power") g_s.pwr = i >= 1 && i <= 6 ? i : 1; else if (k == "auto") g_s.autoSet = i != 0; else if (k == "icon") g_s.icon = i != 0; else if (k == "since") g_s.since = strtoull(v.c_str(), 0, 10);
         else if (k == "right") g_s.right = i; else if (k == "lang") g_s.lang = max(0, min((int)NLANG, i)); else if (k == "ad") g_s.ad = max(0, i); else if (k == "pin") g_s.pins.push_back(u16(v)); else if (k == "hide") g_s.hidden.insert(u16(v));
         else if (k == "run") { size_t b = v.find('|'); if (b != std::string::npos) g_s.runs[u16(v.substr(b + 1))] = i; }
     }
@@ -414,7 +414,7 @@ static void setTheme() {
 static int CALLBACK hasFont(const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM l) { *(bool*)l = true; return 0; }
 static const wchar_t* uiFont() { static const wchar_t* f = 0; if (!f) { bool ok = false; LOGFONTW q = {}; q.lfCharSet = DEFAULT_CHARSET; lstrcpyW(q.lfFaceName, L"Segoe UI Variable Text"); HDC dc = GetDC(0); EnumFontFamiliesExW(dc, &q, hasFont, (LPARAM)&ok, 0); ReleaseDC(0, dc); f = ok ? L"Segoe UI Variable Text" : L"Segoe UI"; } return f; }
 static HFONT mkFont(double px, int w) { return CreateFontW(-S(px), 0, 0, 0, w, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, g_lang == 13 ? L"Microsoft YaHei UI" : uiFont()); }
-static void setScale(UINT dpi) { g_k = dpi / 96.0; for (HFONT f : { g_f, g_fb, g_fs }) if (f) DeleteObject(f); g_f = mkFont(14, 400); g_fb = mkFont(15, 600); g_fs = mkFont(12, 400); }
+static UINT g_dpi = 96; static void setScale(UINT dpi, int zoom = 100) { g_dpi = dpi; g_k = dpi / 96.0 * zoom / 100; for (HFONT f : { g_f, g_fb, g_fs }) if (f) DeleteObject(f); g_f = mkFont(14, 400); g_fb = mkFont(15, 600); g_fs = mkFont(12, 400); }
 static void rr(HDC dc, RECT r, int rad, COLORREF c) {
     using namespace Gdiplus; Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); GraphicsPath p; int d = rad * 2; REAL x = r.left, y = r.top, w = r.right - r.left - 1, h = r.bottom - r.top - 1;
     d = min(d, (int)min(w, h));
@@ -765,8 +765,26 @@ static LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, D
 static void layoutMenu() {
     LW = W * 352 / 590; g_listB = H - S(106); RECT s = rcSearch(); int eh = S(20); SetWindowPos(g_edit, 0, s.left + S(34), (s.top + s.bottom - eh) / 2, s.right - s.left - S(44), eh, SWP_NOZORDER); buildRight();
 }
-static int gripAt(POINT p) { int b = S(6), r = 0; if (g_edge == 2 ? p.x < b : p.x >= W - b) r |= 1; if (g_edge == 3 ? p.y < b : p.y >= H - b) r |= 2; return r; } // krawedzie dalsze od paska zadan
+static int g_lw = 590, g_lh = 640; static HBITMAP g_shot; static int g_sw0, g_sh0; static double g_z0, g_z1; // g_lw, g_lh: wymiary bez skali; g_shot: obraz menu na czas zmiany wielkosci za rog
+static int gripAt(POINT p) { int c = S(14); if ((g_edge == 2 ? p.x < c : p.x >= W - c) && (g_edge == 3 ? p.y < c : p.y >= H - c)) return 3; int b = S(6), r = 0; if (g_edge == 2 ? p.x < b : p.x >= W - b) r |= 1; if (g_edge == 3 ? p.y < b : p.y >= H - b) r |= 2; return r; } // krawedzie dalsze od paska zadan
+static void zoomBegin() { // na czas przeciagania skaluje sie gotowy obraz, wiec okno idzie plynnie za mysza
+    HDC sc = GetDC(g_menu), m = CreateCompatibleDC(sc); g_shot = CreateCompatibleBitmap(sc, W, H); HGDIOBJ o = SelectObject(m, g_shot), f = GetCurrentObject(m, OBJ_FONT); paintMenu(m, { 0, 0, W, H });
+    { RECT s = rcSearch(); s.left += S(36); s.right -= S(10); text(m, g_q.empty() ? ws(T(L"Wyszukaj programy i ustawienia", L"Search programs and settings")) : g_q, s, g_q.empty() ? g_t.dim : g_t.text, g_f); } SelectObject(m, f); SelectObject(m, o); DeleteDC(m); ReleaseDC(g_menu, sc);
+    g_sw0 = W; g_sh0 = H; g_z0 = g_z1 = g_s.zoom; ShowWindow(g_edit, SW_HIDE);
+}
+static void zoomSet(int z) { // zawartosc rysowana od nowa w docelowej wielkosci
+    int g = MulDiv(10, g_dpi, 96), r = g_ax + W, b = g_ay + H; g_s.zoom = max(ZMIN, min(ZMAX, z)); setScale(g_dpi, g_s.zoom); SendMessageW(g_edit, WM_SETFONT, (WPARAM)g_f, 0); W = min(S(g_lw), (int)(g_wa.right - g_wa.left) - 2 * g); H = min(S(g_lh), (int)(g_wa.bottom - g_wa.top) - 2 * g);
+    if (g_edge == 2) g_ax = r - W; else g_ax = max((int)g_wa.left + g, min(g_ax, (int)g_wa.right - g - W)); if (g_edge == 3) g_ay = b - H; SetWindowPos(g_menu, 0, g_ax, g_ay, W, H, SWP_NOZORDER | SWP_NOACTIVATE); layoutMenu(); rebuild(true); saveCfg();
+}
+static void zoomEnd() { if (!g_shot) return; DeleteObject(g_shot); g_shot = 0; zoomSet((int)(g_z1 + .5)); ShowWindow(g_edit, SW_SHOWNA); if (GetForegroundWindow() == g_menu) SetFocus(g_edit); }
+static void zoomTo(int w, int h, int mw, int mh) { // proporcje zostaja; liczy sie ruch wzdluz przekatnej
+    double f = ((double)w * g_sw0 + (double)h * g_sh0) / ((double)g_sw0 * g_sw0 + (double)g_sh0 * g_sh0); f = min(f, min((double)mw / g_sw0, (double)mh / g_sh0)); g_z1 = max((double)ZMIN, min((double)ZMAX, g_z0 * f)); f = g_z1 / g_z0; int r = g_ax + W, b = g_ay + H;
+    W = (int)(g_sw0 * f + .5); H = (int)(g_sh0 * f + .5); if (g_edge == 2) g_ax = r - W; if (g_edge == 3) g_ay = b - H; SetWindowPos(g_menu, 0, g_ax, g_ay, W, H, SWP_NOZORDER | SWP_NOACTIVATE); InvalidateRect(g_menu, 0, 0); UpdateWindow(g_menu);
+}
+static void zoomPaint(HDC dc, RECT r) { HDC m = CreateCompatibleDC(dc); HGDIOBJ o = SelectObject(m, g_shot); SetStretchBltMode(dc, HALFTONE); SetBrushOrgEx(dc, 0, 0, 0); StretchBlt(dc, 0, 0, r.right, r.bottom, m, 0, 0, g_sw0, g_sh0, SRCCOPY); SelectObject(m, o); DeleteDC(m); }
+static void gripMark(HDC dc) { using namespace Gdiplus; bool l = g_edge == 2, t = g_edge == 3; Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); Pen p(Color(170, GetRValue(g_t.dim), GetGValue(g_t.dim), GetBValue(g_t.dim)), (REAL)(2 * g_k)); p.SetStartCap(LineCapRound); p.SetEndCap(LineCapRound); int d = S(20), i = S(4); g.DrawArc(&p, l ? i : W - i - d, t ? i : H - i - d, d, d, t ? (l ? 200 : 290) : (l ? 110 : 20), 50); }
 static void resizeTo(POINT c) {
+    if (g_rs == 3 && g_shot) { int g = MulDiv(10, g_dpi, 96), r = g_ax + W, b = g_ay + H; zoomTo(g_edge == 2 ? r - (int)c.x : (int)c.x - g_ax, g_edge == 3 ? b - (int)c.y : (int)c.y - g_ay, g_edge == 2 ? r - g_wa.left - g : g_wa.right - g - g_ax, g_edge == 3 ? b - g_wa.top - g : g_wa.bottom - g - g_ay); return; }
     int g = S(10), r = g_ax + W, b = g_ay + H, mw = g_edge == 2 ? r - g_wa.left - g : g_wa.right - g - g_ax, mh = g_edge == 3 ? b - g_wa.top - g : g_wa.bottom - g - g_ay, w = W, h = H;
     if (g_rs & 1) w = min(mw, max(S(500), g_edge == 2 ? r - (int)c.x : (int)c.x - g_ax)); if (g_rs & 2) h = min(mh, max(S(570), g_edge == 3 ? b - (int)c.y : (int)c.y - g_ay)); if (w == W && h == H) return;
     W = w; H = h; if (g_edge == 2) g_ax = r - W; if (g_edge == 3) g_ay = b - H; SetWindowPos(g_menu, 0, g_ax, g_ay, W, H, SWP_NOZORDER | SWP_NOACTIVATE); layoutMenu(); rebuild(true);
@@ -779,7 +797,7 @@ static LRESULT CALLBACK menuProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     static HBRUSH br;
     if (m == WM_INITMENUPOPUP || m == WM_DRAWITEM || m == WM_MEASUREITEM || m == WM_MENUCHAR) { LRESULT z = 0; if (g_cm3 && SUCCEEDED(g_cm3->HandleMenuMsg2(m, w, l, &z))) return m == WM_MENUCHAR ? z : m != WM_INITMENUPOPUP; if (g_cm2 && m != WM_MENUCHAR && SUCCEEDED(g_cm2->HandleMenuMsg(m, w, l))) return m != WM_INITMENUPOPUP; }
     switch (m) {
-    case WM_PAINT: paintBuf(h, paintMenu); return 0; case WM_ERASEBKGND: return 1;
+    case WM_PAINT: paintBuf(h, [](HDC dc, RECT r) { if (g_shot) { zoomPaint(dc, r); return; } paintMenu(dc, r); gripMark(dc); }); return 0; case WM_ERASEBKGND: return 1;
     case WM_ACTIVATE: if (LOWORD(w) == WA_INACTIVE) { if (!g_popup) hideMenu(); } else SetFocus(g_edit); return 0;
     case WM_COMMAND: if (HIWORD(w) == EN_CHANGE) { wchar_t b[256]; GetWindowTextW(g_edit, b, 256); g_q = b; size_t i = g_q.find_first_not_of(L' '); g_q = i == ws::npos ? L"" : g_q.substr(i); InvalidateRect(g_edit, 0, 1); rebuild(); } return 0;
     case WM_CTLCOLOREDIT: SetTextColor((HDC)w, g_t.text); SetBkColor((HDC)w, g_t.bg); if (br) DeleteObject(br); br = CreateSolidBrush(g_t.bg); return (LRESULT)br;
@@ -789,11 +807,11 @@ static LRESULT CALLBACK menuProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (p.x == g_lastPt.x && p.y == g_lastPt.y) return 0; bool first = g_lastPt.x == -9999; g_lastPt = p; if (first) return 0; // nieruchoma mysz nie zmienia zaznaczenia
         int a, i; hit(p, a, i); if (a != g_area || i != g_idx) { if (a == A_NONE && !g_q.empty()) return 0; g_area = a; g_idx = i; InvalidateRect(h, 0, 0); } TRACKMOUSEEVENT t = { sizeof t, TME_LEAVE, h, 0 }; TrackMouseEvent(&t); return 0; }
     case WM_MOUSELEAVE: if (!g_popup && g_q.empty()) { g_area = A_NONE; InvalidateRect(h, 0, 0); } return 0;
-    case WM_SETCURSOR: if (LOWORD(l) == HTCLIENT && (HWND)w == h) { POINT p; GetCursorPos(&p); ScreenToClient(h, &p); if (int g = g_rs ? g_rs : gripAt(p)) { SetCursor(LoadCursorW(0, g == 1 ? IDC_SIZEWE : g == 2 ? IDC_SIZENS : g_edge == 3 ? IDC_SIZENESW : IDC_SIZENWSE)); return TRUE; } } break;
-    case WM_LBUTTONDOWN: { int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l); if (int g = gripAt({ x, y })) { KillTimer(h, 5); SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA); SetCapture(h); g_rs = g; return 0; } int a, i; hit({ x, y }, a, i); if (a == A_LIST && g_rows[i].pin && !(x > LW - S(16) && g_total > g_listB - LT())) { SetCapture(h); g_pk = g_rows[i].key; g_pp = { x, y }; g_pm = false; return 0; }
+    case WM_SETCURSOR: if (LOWORD(l) == HTCLIENT && (HWND)w == h) { POINT p; GetCursorPos(&p); ScreenToClient(h, &p); if (int g = g_rs ? g_rs : gripAt(p)) { SetCursor(LoadCursorW(0, g == 1 ? IDC_SIZEWE : g == 2 ? IDC_SIZENS : g_edge == 3 || g_edge == 2 ? IDC_SIZENESW : IDC_SIZENWSE)); return TRUE; } } break;
+    case WM_LBUTTONDOWN: { int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l); if (int g = gripAt({ x, y })) { KillTimer(h, 5); SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA); SetWindowPos(h, 0, g_ax, g_ay, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); if (g == 3) { static DWORD at = 0; DWORD t = GetTickCount(); if (at && t - at < GetDoubleClickTime()) { at = 0; zoomSet(100); return 0; } at = t; zoomBegin(); } SetCapture(h); g_rs = g; return 0; } // dwa klikniecia rogu: zwykla wielkosc int a, i; hit({ x, y }, a, i); if (a == A_LIST && g_rows[i].pin && !(x > LW - S(16) && g_total > g_listB - LT())) { SetCapture(h); g_pk = g_rows[i].key; g_pp = { x, y }; g_pm = false; return 0; }
         if (x > LW - S(16) && x < LW && y < g_listB && g_total > g_listB - LT()) { g_drag = y; g_dragS = g_scroll; SetCapture(h); } return 0; }
-    case WM_CAPTURECHANGED: g_drag = -1; g_rs = 0; g_pk.clear(); g_pm = false; return 0;
-    case WM_LBUTTONUP: { if (g_drag >= 0) { ReleaseCapture(); g_drag = -1; return 0; } if (g_rs) { ReleaseCapture(); g_s.size = 2; g_s.cw = (int)(W / g_k + .5); g_s.ch = (int)(H / g_k + .5); saveCfg(); if (g_set) InvalidateRect(g_set, 0, 0); return 0; }
+    case WM_CAPTURECHANGED: zoomEnd(); g_drag = -1; g_rs = 0; g_pk.clear(); g_pm = false; return 0;
+    case WM_LBUTTONUP: { if (g_drag >= 0) { ReleaseCapture(); g_drag = -1; return 0; } if (g_rs == 3) { ReleaseCapture(); return 0; } if (g_rs) { ReleaseCapture(); g_lw = (int)(W / g_k + .5); g_lh = (int)(H / g_k + .5); g_s.size = 2; g_s.cw = (int)(W / g_k + .5); g_s.ch = (int)(H / g_k + .5); saveCfg(); if (g_set) InvalidateRect(g_set, 0, 0); return 0; }
         if (!g_pk.empty()) { bool moved = g_pm; ReleaseCapture(); if (moved) { saveCfg(); return 0; } } int a, i; hit({ GET_X_LPARAM(l), GET_Y_LPARAM(l) }, a, i); if (a != A_NONE) { g_area = a; g_idx = i; activate(dn(VK_CONTROL) && dn(VK_SHIFT)); } return 0; }
     case WM_RBUTTONUP: { POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; int a, i; hit(p, a, i); ClientToScreen(h, &p);
         if (a == A_LIST) { g_area = a; g_idx = i; InvalidateRect(h, 0, 0); if (rowMenu(g_rows[i], p)) hideMenu(); }
@@ -848,7 +866,7 @@ static void showMenu(bool click, POINT cp, bool forceMain) {
     if ((edge == 1 || edge == 3) && g_s.pos == 0 && !IsRectEmpty(&st)) x = max((int)wa.left + g, (int)st.left);
     if (GetTickCount() - g_scanTime > 30000) startScan(); startRecent();
     if (g_s.style == 1 && !forceMain) { classicMenu({ x, y }, (edge == 3 ? TPM_BOTTOMALIGN : TPM_TOPALIGN) | (edge == 2 ? TPM_RIGHTALIGN : TPM_LEFTALIGN)); return; }
-    int lw = g_s.size == 1 ? 700 : g_s.size == 2 && g_s.cw >= 500 ? g_s.cw : 590, lh = g_s.size == 1 ? 820 : g_s.size == 2 && g_s.ch >= 570 ? g_s.ch : 640; g_edge = edge; g_wa = wa; g_rs = 0; g_pk.clear();
+    int lw = g_s.size == 1 ? 700 : g_s.size == 2 && g_s.cw >= 500 ? g_s.cw : 590, lh = g_s.size == 1 ? 820 : g_s.size == 2 && g_s.ch >= 570 ? g_s.ch : 640; setScale(dpi, g_s.zoom); g_lw = lw; g_lh = lh; g_edge = edge; g_wa = wa; g_rs = 0; g_pk.clear();
     W = min(S(lw), (int)(wa.right - wa.left) - 2 * g); H = min(S(lh), (int)(wa.bottom - wa.top) - 2 * g); if (edge == 3) y -= H; if (edge == 2) x -= W; x = max((int)wa.left + g, min(x, (int)wa.right - g - W));
     g_all = g_s.allFirst; g_open.clear(); g_q.clear(); g_lastPt = { -9999, 0 }; g_drag = -1; SetWindowTextW(g_edit, L""); SendMessageW(g_edit, WM_SETFONT, (WPARAM)g_f, 0);
     layoutMenu(); rebuild();
@@ -997,7 +1015,7 @@ static void press(int i) {
     if (c.o == O_FEED) { feedback(); return; }
     if (c.o == O_HELP) { run(L"https://pakersoft.com/pomoc/?app=start-menu&lang=" + u16(LCODE[g_lang]) + (g_t.dark ? L"&theme=dark" : L"&theme=light")); return; } // instrukcja programu
     if (c.o == O_AD) { run(L"https://pakersoft.com/?app=" + u16(g_ad.ad.id.empty() ? "paker" : g_ad.ad.id)); return; }
-    if (c.o == O_PLACE) g_s.right ^= 1 << c.v; else if (c.o == O_THEME) g_s.theme = c.v; else if (!o[c.o].v) setAutostart(!autostart()); else *o[c.o].v = c.v < 0 ? !*o[c.o].v : c.v;
+    if (c.o == O_PLACE) g_s.right ^= 1 << c.v; else if (c.o == O_THEME) g_s.theme = c.v; else if (!o[c.o].v) setAutostart(!autostart()); else { *o[c.o].v = c.v < 0 ? !*o[c.o].v : c.v; if (o[c.o].v == &g_s.size) g_s.zoom = 100; }
     if (c.o < 100 && o[c.o].v == &g_s.icon) tray(g_s.icon ? NIM_ADD : NIM_DELETE);
     if (c.o < 100 && (o[c.o].v == &g_s.radial || o[c.o].v == &g_s.winMenu)) radialKey();
     if (c.o < 100 && o[c.o].v == &g_s.capsule) capApply();
