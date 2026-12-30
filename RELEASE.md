@@ -1,5 +1,15 @@
-## 0.9.0 (wersja testowa)
+## 0.10.0 (wersja testowa)
 
-Całe menu można teraz zmniejszać i powiększać: złap myszą górny róg i przeciągnij. Napisy i ikony skalują się razem z oknem, a menu pamięta wielkość. Podwójne kliknięcie rogu albo wybór rozmiaru w ustawieniach przywraca zwykłą wielkość. Krawędzie działają jak dotąd i zmieniają samą szerokość albo wysokość.
+Menu Start i Pasek Zadań to teraz jedna aplikacja. Instalator pyta, co podmienić: menu, pasek czy oba. Wybór zmienisz później w ustawieniach.
 
-The whole menu can now be made smaller or larger: drag its top corner. Text and icons scale with the window and the size is remembered. Double-click the corner, or choose a size in the settings, to reset it. The edges still change only the width or height.
+- Osobny Pasek Zadań sam przechodzi do wspólnej aplikacji. Ustawienia i przypięte programy zostają, a kto miał tylko menu albo tylko pasek, dalej ma tylko to.
+- Motyw, kolor, tryb i język są wspólne. Menu dostało sześć motywów paska, wybierzesz je w nowej zakładce „Wygląd”.
+- Menu i pasek działają osobno: awaria jednego nie wyłącza drugiego.
+- Puste ikony programów w menu są wczytywane ponownie, z innego rozmiaru.
+
+The Start menu and the taskbar are now one app. The installer asks what to replace: the menu, the taskbar or both. You can change this later in the settings.
+
+- The separate Taskbar moves to the shared app by itself. Settings and pinned programs are kept, and if you had only the menu or only the taskbar, it stays that way.
+- Theme, color, mode and language are shared. The menu now has the six taskbar themes, on the new “Appearance” tab.
+- The menu and the taskbar run separately: if one crashes, the other keeps working.
+- Empty program icons in the menu are loaded again, from another size.

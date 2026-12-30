@@ -251,6 +251,10 @@ static int bmpKind(HBITMAP b) { // 0 pusta, 1 bez kanalu alfa, 2 prawidlowa, -1 
     BITMAP m; if (!GetObjectW(b, sizeof m, &m)) return 0; if (m.bmBitsPixel != 32) return -1; int w = m.bmWidth, h = abs(m.bmHeight); std::vector<DWORD> v(w * h); BITMAPINFO bi = {}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB };
     HDC dc = GetDC(0); GetDIBits(dc, b, 0, h, v.data(), &bi, DIB_RGB_COLORS); ReleaseDC(0, dc); int k = 0; for (DWORD x : v) { if (x >> 24) return 2; if (x) k = 1; } return k;
 }
+static bool iconOk(HBITMAP b) { // czy cos na niej widac; niektore pliki oddaja ikone prawie calkiem przezroczysta
+    BITMAP m; if (!b || !GetObjectW(b, sizeof m, &m) || m.bmBitsPixel != 32) return false; int w = m.bmWidth, h = abs(m.bmHeight), n = 0; std::vector<DWORD> v(w * h); BITMAPINFO bi = {}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB };
+    HDC dc = GetDC(0); GetDIBits(dc, b, 0, h, v.data(), &bi, DIB_RGB_COLORS); ReleaseDC(0, dc); for (DWORD x : v) n += x >> 24 > 40; return n * 50 >= w * h;
+}
 static HBITMAP premul(HBITMAP b) { // Windows oddaje czesc ikon z prosta alfa; bez przeliczenia krawedzie sa poszarpane
     BITMAP m; if (!b || !GetObjectW(b, sizeof m, &m) || m.bmBitsPixel != 32) return b; int w = m.bmWidth, h = abs(m.bmHeight); std::vector<DWORD> v(w * h); BITMAPINFO bi = {}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB };
     HDC dc = GetDC(0); GetDIBits(dc, b, 0, h, v.data(), &bi, DIB_RGB_COLORS); bool straight = false; for (DWORD x : v) { DWORD al = x >> 24; if ((x & 255) > al || (x >> 8 & 255) > al || (x >> 16 & 255) > al) { straight = true; break; } }
@@ -262,16 +266,24 @@ static HBITMAP extractIcon(const ws& file, int idx, int s) { // najlepszy rozmia
     ICONINFO ii = {}; HBITMAP b = 0; if (GetIconInfo(ic, &ii)) { if (ii.hbmColor && bmpKind(ii.hbmColor) == 2) { b = (HBITMAP)CopyImage(ii.hbmColor, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION); b = premul(b); } if (ii.hbmColor) DeleteObject(ii.hbmColor); if (ii.hbmMask) DeleteObject(ii.hbmMask); }
     if (!b) b = iconToBmp(ic, s); DestroyIcon(ic); return b;
 }
+static HBITMAP goodIcon(const ws& file, int idx, int s) { // gdy ikona w zadanym rozmiarze jest pusta, bierzemy inny rozmiar z pliku i zmniejszamy
+    HBITMAP b = extractIcon(file, idx, s); if (iconOk(b)) return b;
+    if (b) DeleteObject(b);
+    for (int z : { 48, 256, 32, 16 }) { b = extractIcon(file, idx, z); if (!iconOk(b)) { if (b) DeleteObject(b); continue; }
+        BITMAPINFO bi = {}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), s, -s, 1, 32, BI_RGB }; void *to = 0; HDC dc = GetDC(0); HBITMAP r = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &to, 0, 0); BITMAP m; GetObjectW(b, sizeof m, &m); int w = m.bmWidth, h = abs(m.bmHeight); std::vector<DWORD> v(w * h); BITMAPINFO bv = bi; bv.bmiHeader.biWidth = w; bv.bmiHeader.biHeight = -h; GetDIBits(dc, b, 0, h, v.data(), &bv, DIB_RGB_COLORS); ReleaseDC(0, dc); DeleteObject(b); if (!r) return 0;
+        { using namespace Gdiplus; Bitmap a(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)v.data()), c(s, s, s * 4, PixelFormat32bppPARGB, (BYTE*)to); Graphics g(&c); g.SetInterpolationMode(InterpolationModeHighQualityBicubic); g.SetPixelOffsetMode(PixelOffsetModeHalf); g.DrawImage(&a, Rect(0, 0, s, s), 0, 0, w, h, UnitPixel); } return r; }
+    return 0;
+}
 static HBITMAP linkIcon(const ws& path, int s) {
     HBITMAP b = 0; IShellLinkW* l = 0; if (FAILED(CoCreateInstance(CLSID_ShellLink, 0, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&l)))) return 0;
-    IPersistFile* f = 0; if (SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&f)))) { if (SUCCEEDED(f->Load(path.c_str(), STGM_READ))) { wchar_t ip[MAX_PATH] = {}, tg[MAX_PATH] = {}; int ix = 0; l->GetIconLocation(ip, MAX_PATH, &ix); if (ip[0]) b = extractIcon(ip, ix, s); if (!b && l->GetPath(tg, MAX_PATH, 0, 0) == S_OK && lower(PathFindExtensionW(tg)) == L".exe") b = extractIcon(tg, 0, s); } f->Release(); } l->Release(); return b;
+    IPersistFile* f = 0; if (SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&f)))) { if (SUCCEEDED(f->Load(path.c_str(), STGM_READ))) { wchar_t ip[MAX_PATH] = {}, tg[MAX_PATH] = {}; int ix = 0; l->GetIconLocation(ip, MAX_PATH, &ix); if (ip[0]) b = goodIcon(ip, ix, s); if (!b && l->GetPath(tg, MAX_PATH, 0, 0) == S_OK && lower(PathFindExtensionW(tg)) == L".exe") b = goodIcon(tg, 0, s); } f->Release(); } l->Release(); return b;
 }
 static HBITMAP loadIcon(const ws& path, int s) {
     if (path.compare(0, 4, L"res:") == 0) { size_t q = path.find(L'|'); return extractIcon(L"%SystemRoot%\\System32\\" + path.substr(4, q - 4), _wtoi(path.c_str() + q + 1), s); }
     if (lower(PathFindExtensionW(path.c_str())) == L".lnk") if (HBITMAP l = linkIcon(path, s)) return l;
     IShellItemImageFactory* f = 0; HBITMAP b = 0;
     if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), 0, IID_PPV_ARGS(&f)))) { if (FAILED(f->GetImage(SIZE{ s, s }, SIIGBF_ICONONLY, &b))) b = 0; f->Release(); }
-    if (b && bmpKind(b) == 2) return premul(b);
+    if (b && bmpKind(b) == 2 && iconOk(b)) return premul(b);
     if (b) DeleteObject(b); // stare ikony bez przezroczystosci rysujemy inna droga
     b = 0; SHFILEINFOW fi = {}; if (SHGetFileInfoW(path.c_str(), 0, &fi, sizeof fi, SHGFI_ICON | (s > 20 ? SHGFI_LARGEICON : SHGFI_SMALLICON)) && fi.hIcon) { b = iconToBmp(fi.hIcon, s); DestroyIcon(fi.hIcon); }
     return b;
@@ -284,7 +296,9 @@ static void iconWorker() {
     }
 }
 static HBITMAP getIcon(const ws& path, int size) {
-    ws k = std::to_wstring(size) + L"|" + path; auto i = g_icons.find(k); if (i != g_icons.end()) return i->second;
+    ws k = std::to_wstring(size) + L"|" + path; auto i = g_icons.find(k); static std::map<ws, ULONGLONG> again;
+    if (i != g_icons.end() && !i->second) { ULONGLONG &t = again[k], now = GetTickCount64(); if (now - t > 15000) { t = now; g_icons.erase(i); g_asked.erase(k); i = g_icons.end(); } } // nie udalo sie, np. program sie wlasnie aktualizowal: probujemy jeszcze raz
+    if (i != g_icons.end()) return i->second;
     if (g_asked.insert(k).second) { { std::lock_guard<std::mutex> l(g_im); g_iq.push_back({ k, path, size }); } g_icv.notify_one(); }
     return 0;
 }
@@ -1357,8 +1371,9 @@ static int selftest(const ws& out) {
     t("score: poczatek > srodek", score(L"word", L"wo") > score(L"microsoft word", L"wo")); t("score: slowo > fragment", score(L"microsoft word", L"wo") > score(L"clockwork", L"wo")); t("score: inicjaly", score(L"visual studio code", L"vsc") > 0);
     t("score: kilka slow", score(L"microsoft visual studio", L"studio micro") > 0); t("score: brak", score(L"paint", L"xyz") == 0); t("score: puste", score(L"paint", L"") == 0); t("rot13", rot13(L"Abgrcnq.yax") == L"Notepad.lnk"); t("urlEnc", urlEnc(L"a b&ł") == L"a%20b%26%C5%82"); t("uprawnienie do zamykania systemu", shutPriv()); { ws m = powerFail(powerName(P_SLEEP), ERROR_NOT_SUPPORTED); t("komunikat o bledzie zasilania", m.find(T(L"Uśpij", L"Sleep")) != ws::npos && m.find(L"(50)") != ws::npos && m.find(L"\n\n(") == ws::npos && powerFail(L"x", 0) == L"x"); } t("utf8", u16(u8(L"Książka")) == L"Książka");
     CoInitializeEx(0, COINIT_APARTMENTTHREADED); wchar_t me[MAX_PATH]; GetModuleFileNameW(0, me, MAX_PATH); for (int z : { 20, 32 }) { HBITMAP b = loadIcon(me, z); t("ikona programu", b && bmpKind(b) == 2); }
+    { HBITMAP e = 0, d = 0; void* p = 0; BITMAPINFO bi = {}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), 28, -28, 1, 32, BI_RGB }; e = CreateDIBSection(0, &bi, DIB_RGB_COLORS, &p, 0, 0); ((DWORD*)p)[5] = 0x10000000; ((DWORD*)p)[40] = 0xFF112233; ws x = known(FOLDERID_Windows) + L"\\explorer.exe"; d = goodIcon(x, 0, 28); BITMAP m = {}; GetObjectW(d, sizeof m, &m); t("ikona: prawie pusta odrzucona", !iconOk(e) && iconOk(d) && m.bmWidth == 28); DeleteObject(e); DeleteObject(d); }
     for (auto& q : PLACES) { HBITMAP b = loadIcon(q.icon ? q.icon : q.cmd, 20); t(("ikona: " + u8(q.en)).c_str(), b && bmpKind(b) == 2); }
-    { auto c = scan(); int bad2 = 0, n = 0; for (auto& a : c->apps) { HBITMAP b = loadIcon(iconPath(a), 28); n++; if (!b || bmpKind(b) != 2) bad2++; if (b) DeleteObject(b); } t(("ikony programow: " + std::to_string(n) + ", bez ikony: " + std::to_string(bad2)).c_str(), bad2 == 0); }
+    { auto c = scan(); int bad2 = 0, n = 0; for (auto& a : c->apps) { HBITMAP b = loadIcon(iconPath(a), 28); n++; if (!iconOk(b)) { bad2++; o += "bez ikony: " + u8(a.name) + "\r\n"; } if (b) DeleteObject(b); } t(("ikony programow: " + std::to_string(n) + ", bez ikony: " + std::to_string(bad2)).c_str(), bad2 == 0); }
     { wchar_t td[MAX_PATH]; GetTempPathW(MAX_PATH, td); ws f = ws(td) + L"paker test ostatnich.txt"; HANDLE q = CreateFileW(f.c_str(), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0); CloseHandle(q); SHAddToRecentDocs(SHARD_PATHW, f.c_str()); bool ok = false; for (int i = 0; i < 40 && !ok; i++) { Sleep(250); for (auto& x : readRecent(40)) if (x.name == L"paker test ostatnich.txt") ok = true; } t("ostatnie pliki", ok);
         auto c = scan(); int n = 0; for (auto& a : c->apps) { std::vector<Rec> r; jumpList(a.aid, r); n += !r.empty(); } t(("programy z lista plikow: " + std::to_string(n)).c_str(), n > 0); }
     { auto c = scan(); int n = 0; for (auto& a : c->apps) n += !a.store && !a.aid.empty(); t(("identyfikatory programow: " + std::to_string(n)).c_str(), n > 5); g_cat = c; g_s.since = 1; App a; a.key = L"x"; a.born = nowFt() - 1000; bool q = fresh(a); a.use = 1; t("nowy program", q && !fresh(a)); g_s.since = 0; bool ok = true; for (auto& d : c->root.sub) ok = ok && findNode(c->root, d->key) == d.get(); t("folder po kluczu", ok && !c->root.sub.empty() && !findNode(c->root, L"brak")); }

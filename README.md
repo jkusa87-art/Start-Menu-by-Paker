@@ -1,5 +1,5 @@
 <!-- PAKER:START -->
-<p align="center"><a href="https://pakersoft.com/?app=start-menu"><img src=".github/readme/baner-pl.png" width="100%" alt="Menu Start by Paker – otworzy wszystko po staremu"></a></p>
+<p align="center"><a href="https://pakersoft.com/?app=start-menu"><img src=".github/readme/baner-pl.png" width="100%" alt="Menu Start i Pasek Zadań by Paker – wygodniejsze menu Start i ładniejszy pasek zadań"></a></p>
 
 <p align="center"><b>🇵🇱 Polski</b> &nbsp;|&nbsp; <a href="README.en.md">🇬🇧 English</a></p>
 
@@ -12,11 +12,11 @@
   <a href="https://pakersoft.com/?app=start-menu"><img src="https://img.shields.io/badge/strona-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
 
-# Menu Start by Paker
+# Menu Start i Pasek Zadań by Paker
 
-**Otworzy wszystko po staremu.**
+**Wygodniejsze menu Start i ładniejszy pasek zadań.**
 
-Klasyczne menu Start dla Windows 11: dwie kolumny jak w Windows 7 albo rozwijane menu, wyszukiwarka bez internetu, przypinanie programów i ciemny motyw. 14 języków. Działa jako osobny program i nie zmienia plików systemu. Shift + klawisz Windows otwiera zwykłe menu, a po zamknięciu programu wraca ono od razu.
+Klasyczne menu Start i ładniejszy pasek zadań w jednym programie. Instalujesz oba albo tylko jedno. Wyszukiwarka bez internetu, sześć wspólnych motywów, muzyka, pogoda, kalendarz i podgląd okien. 14 języków. Wersja testowa. Działa jako osobny program i nie zmienia plików systemu. Gdy go zamkniesz, od razu wraca zwykły pasek Windows, także po awarii programu. Styl „Lekki” jest dla słabszych komputerów. Zastępuje pasek na głównym ekranie; na pozostałych zostaje pasek Windows. Shift + klawisz Windows otwiera zwykłe menu, a po zamknięciu programu wraca ono od razu.
 
 ## 📥 Pobierz
 
@@ -62,7 +62,7 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
   <a href="https://pakersoft.com/?app=iptv"><img src="https://pakersoft.com/banner/iptv.png" width="48" height="48" alt="IPTV by Paker" title="IPTV by Paker"></a>
   <a href="https://pakersoft.com/?app=wifi-scanner"><img src="https://pakersoft.com/banner/wifi-scanner.png" width="48" height="48" alt="Skaner Wi-Fi by Paker" title="Skaner Wi-Fi by Paker"></a>
   <a href="https://pakersoft.com/?app=remote"><img src="https://pakersoft.com/banner/remote.png" width="48" height="48" alt="Pomoc i Dostęp Zdalny by Paker" title="Pomoc i Dostęp Zdalny by Paker"></a>
-  <a href="https://pakersoft.com/?app=hardcheck"><img src="https://pakersoft.com/banner/hardcheck.png" width="48" height="48" alt="HardCheck by Paker" title="HardCheck by Paker"></a>
+  <a href="https://pakersoft.com/?app=hardcheck"><img src="https://pakersoft.com/banner/hardcheck.png" width="48" height="48" alt="Test Sprzętu by Paker" title="Test Sprzętu by Paker"></a>
   <a href="https://pakersoft.com/?app=qr"><img src="https://pakersoft.com/banner/qr.png" width="48" height="48" alt="QR Skaner i Generator by Paker" title="QR Skaner i Generator by Paker"></a>
 </p>
 <p align="center"><a href="https://pakersoft.com/"><b>Zobacz wszystkie na pakersoft.com</b></a></p>
@@ -72,14 +72,17 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 ---
 
 
-Klasyczne menu Start dla Windows 11. Darmowy program, bez konta; menu działa bez internetu.
+Klasyczne menu Start dla Windows 11 i ładniejszy pasek zadań dla Windows 10 i 11. Darmowy program, bez konta; menu działa bez internetu.
 
 [English](README.en.md) · [Pobierz](https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/latest) · [pakersoft.com](https://pakersoft.com/?app=start-menu)
 
 > Uwagi i pomysły: pakersoft@gmail.com (podaj wersję Windows i dołącz zrzut ekranu).
 
-## Co potrafi
+Instalator pyta, co podmienić: menu, pasek czy oba. Wybór zmienisz w ustawieniach. Motyw, kolor, tryb i język są wspólne. Kto miał osobny Pasek Zadań, zachowa ustawienia i przypięte programy.
 
+## Co potrafi menu
+
+- sześć motywów wspólnych z paskiem, w zakładce „Wygląd”
 - dwie kolumny jak w Windows 7 albo klasyczne, rozwijane menu
 - otwieranie klawiszem Windows i przyciskiem Start
 - menu kołowe wokół kursora: Win + Alt + Q albo środkowy przycisk myszy na Start; pokazuje 8 pierwszych przypiętych programów, plików i folderów
@@ -95,17 +98,35 @@ Klasyczne menu Start dla Windows 11. Darmowy program, bez konta; menu działa be
 
 Shift + klawisz Windows albo Shift + kliknięcie Start otwiera zwykłe menu systemowe.
 
+## Co potrafi pasek
+
+- „Pokaż pulpit” na prawym końcu paska, jak w Windows
+- sześć motywów: Klasyczny, Wróżka, Paker, Ocean, Las i Zachód słońca; każdy ma wersję jasną i ciemną, a motyw Wróżki i Pakera stawia na pasku swoją postać
+- cztery style: Wyspy, Listwa, Bez tła i Lekki (bez przezroczystości, dla słabszych komputerów); pięć kolorów, jasny i ciemny tryb, pasek na dole albo na górze
+- kapsuła na środku pokazuje, co teraz gra, z pauzą i następnym utworem; kółko myszy nad paskiem zmienia głośność
+- panel dnia: zegar, muzyka, pogoda, kalendarz, notatka, minutnik i stan sprzętu; działający minutnik widać też na pasku
+- okienka można powiększać i zmniejszać: złap myszą górny róg, a rozmiar się zapamięta; podwójne kliknięcie rogu przywraca zwykły
+- pogoda dla miejsca z lokalizacji Windows albo dla wpisanego miasta
+- szybkie ustawienia: głośność, jasność, tryb ciemny, sieć, Bluetooth, zrzut ekranu, blokada
+- stan sprzętu: procesor, pamięć, dysk i jego zdrowie, bateria i jej kondycja
+- podgląd okien pod Alt+Tab: ostatnio używane okna z żywym podglądem, wybór klawiszami albo myszą, zamykanie krzyżykiem lub klawiszem Delete
+- przypinanie programów, kolejność zmieniana myszą, lista okien, ikony programów działających w tle
+
 ## Warto wiedzieć
 
-- Program działa osobno: nie zmienia plików systemu ani `explorer.exe`. Po jego zamknięciu od razu wraca menu systemowe.
+- Program działa osobno: nie zmienia plików systemu ani `explorer.exe`. Po zamknięciu wraca menu systemowe i pasek Windows, także po awarii. Menu i pasek to dwa procesy, więc awaria jednego nie wyłącza drugiego.
+- Pasek jest na głównym ekranie, a na pozostałych zostaje pasek Windows.
+- Podgląd okien pod Alt+Tab wyłączysz w ustawieniach. W grach i filmach na pełnym ekranie oraz wtedy, gdy na wierzchu jest program uruchomiony jako administrator, działa zwykłe Alt+Tab z Windows. Zwinięte okna są pokazane dużą ikoną.
+- Ikony programów uruchomionych jako administrator mogą nie reagować na kliknięcie.
+- Temperatury procesora nie ma, bo Windows nie podaje jej bez sterownika. Temperatura i zużycie dysku są widoczne przy dyskach NVMe.
 - Gdy aktywne jest okno uruchomione jako administrator, klawisz Windows może otworzyć menu systemowe.
 - Menu okna nie działa na oknach uruchomionych jako administrator, a programy z własnym paskiem tytułu (np. przeglądarki) mogą pomijać blokadę zamykania. Schowane okna wracają po zamknięciu programu.
-- Na dole okna ustawień jest pasek z innymi programami Paker; tylko on łączy się z internetem ([prywatność](PRIVACY.md)).
+- Z internetem łączą się: pogoda, sprawdzanie nowej wersji i dolny pasek okna ustawień ([prywatność](PRIVACY.md)).
 - Instalator nie ma podpisu cyfrowego, więc Windows może ostrzec przed nieznanym wydawcą.
 - Program jest niezależny i nie jest powiązany z firmą Microsoft ani z projektami Classic Shell i Open-Shell.
 
 ## Budowanie
 
-Na Linuksie: `apt install g++-mingw-w64-x86-64-posix nsis`, a potem `./build.sh`.
+Na Linuksie: `apt install g++-mingw-w64-x86-64-posix nsis`, a potem `./build.sh`. Kod menu jest w `src`, paska w `pasek/src`. Cicha instalacja: `/S`, z wyborem `/MODULY=menu`, `pasek` albo `oba`.
 
 Licencja: [GPL v3](LICENSE.txt) · [Prywatność](PRIVACY.md) · [Składniki](NOTICE.md)

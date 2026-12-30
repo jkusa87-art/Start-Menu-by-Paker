@@ -1,5 +1,5 @@
 <!-- PAKER:START -->
-<p align="center"><a href="https://pakersoft.com/?app=start-menu"><img src=".github/readme/baner-en.png" width="100%" alt="Start Menu by Paker – opens everything the classic way"></a></p>
+<p align="center"><a href="https://pakersoft.com/?app=start-menu"><img src=".github/readme/baner-en.png" width="100%" alt="Start Menu and Taskbar by Paker – a more convenient Start menu and a better-looking taskbar"></a></p>
 
 <p align="center"><a href="README.md">🇵🇱 Polski</a> &nbsp;|&nbsp; <b>🇬🇧 English</b></p>
 
@@ -12,11 +12,11 @@
   <a href="https://pakersoft.com/?app=start-menu"><img src="https://img.shields.io/badge/website-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
 
-# Start Menu by Paker
+# Start Menu and Taskbar by Paker
 
-**Opens everything the classic way.**
+**A more convenient Start menu and a better-looking taskbar.**
 
-A classic Start menu for Windows 11: two columns as in Windows 7 or a cascading menu, offline search, pinned programs and a dark theme. 14 languages. It runs as a separate program and does not change system files. Shift + the Windows key opens the regular menu, which returns as soon as you exit.
+A classic Start menu and a better-looking taskbar in one program. Install both or just one. Offline search, six shared themes, music, weather, calendar and window previews. 14 languages. Test version. It runs as a separate program and does not change system files. When you close it, the regular Windows taskbar returns at once, even after a crash. The “Lightweight” style is for slower computers. It replaces the taskbar on the main screen; other screens keep the Windows taskbar. Shift + the Windows key opens the regular menu, which returns as soon as you exit.
 
 ## 📥 Download
 
@@ -72,12 +72,17 @@ Something not working or missing? **[Write or record a voice message](https://pa
 ---
 
 
-A classic Start menu for Windows 11. Free, no account; the menu works offline.
+A classic Start menu for Windows 11 and a better-looking taskbar for Windows 10 and 11. Free, no account; the menu works offline.
 
 [Polski](README.md) · [Download](https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/latest) · [pakersoft.com](https://pakersoft.com/?app=start-menu)
 
 > Feedback and ideas: pakersoft@gmail.com (include your Windows version and a screenshot).
 
+The installer asks what to replace: the menu, the taskbar or both. You can change this in the settings. Theme, color, mode and language are shared. If you had the separate Taskbar, its settings and pinned programs are kept.
+
+## The menu
+
+- six themes shared with the taskbar, on the “Appearance” tab
 - two columns as in Windows 7, or a classic cascading menu
 - opens with the Windows key and the Start button
 - radial menu around the cursor: Win + Alt + Q or a middle click on Start; it shows the first 8 pinned programs, files and folders
@@ -92,6 +97,27 @@ A classic Start menu for Windows 11. Free, no account; the menu works offline.
 - 14 languages, light and dark theme, configurable right column, full keyboard control
 
 Shift + the Windows key or Shift + clicking Start opens the regular system menu. The program runs separately and does not modify system files or `explorer.exe`; the system menu returns as soon as you exit.
+
+## The taskbar
+
+- Show desktop at the right end of the bar, as in Windows
+- six themes: Classic, Fairy, Paker, Ocean, Forest and Sunset; each has a light and a dark version, and the Fairy and Paker themes put their character on the bar
+- four styles: Islands, Strip, No background and Lightweight (no transparency, for slower computers); five colors, light and dark mode, bar at the bottom or top
+- a capsule in the middle shows what is playing, with pause and next; the mouse wheel over the bar changes the volume
+- day panel: clock, music, weather, calendar, a note, a timer and hardware status; a running timer also shows on the bar
+- panels can be made larger or smaller: drag a top corner and the size is remembered; double-click the corner to reset it
+- weather for your Windows location or for a city you type
+- quick settings: volume, brightness, dark mode, network, Bluetooth, screenshot, lock
+- hardware status: processor, memory, disk and its health, battery and its condition
+- window previews on Alt+Tab: live pictures of recent windows, chosen with keys or the mouse, closed with the cross or Delete
+- pinned programs you can reorder with the mouse, window list, icons of background programs
+
+## Good to know
+
+- The bar appears on the main screen; other screens keep the Windows taskbar.
+- Window previews on Alt+Tab can be switched off in the settings. In full-screen games and videos, and when a program run as administrator is in front, the regular Windows Alt+Tab works. Minimized windows are shown as a large icon.
+- Icons of programs run as administrator may not respond to clicks.
+- There is no processor temperature, because Windows does not provide it without a driver. Disk temperature and wear are shown for NVMe drives.
 
 Known limits: when a window running as administrator is active, the Windows key may open the system menu. The installer is not digitally signed, so Windows may warn about an unknown publisher. Not affiliated with Microsoft, Classic Shell or Open-Shell.
 
