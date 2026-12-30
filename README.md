@@ -88,7 +88,7 @@ Klasyczne menu Start dla Windows 11. Darmowy program, bez konta; menu działa be
 - wyszukiwanie programów i ustawień bez internetu, także bez polskich znaków
 - przypinanie programów, całych folderów oraz własnych plików i folderów; kolejność zmienisz, przeciągając myszą
 - ostatnie pliki: wspólna lista w prawej kolumnie, a pod prawym przyciskiem myszy pliki danego programu
-- zmiana rozmiaru: przeciągnij górną lub prawą krawędź menu
+- zmiana wielkości: przeciągnij górny róg, a całe menu się przeskaluje i zapamięta wielkość (podwójne kliknięcie rogu przywraca zwykłą); krawędzie zmieniają samą szerokość albo wysokość
 - lista często używanych i oznaczenie „Nowy” przy świeżo zainstalowanych programach
 - do wyboru: co robi przycisk zasilania i czy menu zaczyna się od pełnej listy programów
 - 14 języków, jasny i ciemny motyw, wybór pozycji w prawej kolumnie, obsługa samą klawiaturą

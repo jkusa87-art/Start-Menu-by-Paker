@@ -1,9 +1,5 @@
-## 0.8.3 (wersja testowa)
+## 0.9.0 (wersja testowa)
 
-Prawy przycisk myszy działa teraz także na „Uruchom: cmd” i na narzędziach Windows w wynikach szukania. Możesz uruchomić je jako administrator, otworzyć ich lokalizację albo przypiąć do menu. „Uruchom jako administrator” jest też przy przypiętych plikach programów.
+Całe menu można teraz zmniejszać i powiększać: złap myszą górny róg i przeciągnij. Napisy i ikony skalują się razem z oknem, a menu pamięta wielkość. Podwójne kliknięcie rogu albo wybór rozmiaru w ustawieniach przywraca zwykłą wielkość. Krawędzie działają jak dotąd i zmieniają samą szerokość albo wysokość.
 
-Prawy przycisk działa też w prawej kolumnie: „Ten komputer”, „Sieć”, „Dokumenty” i inne miejsca mają to samo menu co w Eksploratorze, na przykład „Zarządzaj” i „Właściwości”. Każde miejsce możesz też usunąć z tej listy, a przywrócić w ustawieniach.
-
-Szybciej z klawiatury: Ctrl+Shift+Enter uruchamia zaznaczoną pozycję jako administrator.
-
-Right-click now also works on “Run: cmd” and on Windows tools in the search results: run as administrator, open the file location or pin to the menu. “Run as administrator” is also available for pinned program files. Places in the right column (This PC, Network, Documents and others) now show the same menu as File Explorer, for example Manage and Properties. Keyboard shortcut: Ctrl+Shift+Enter.
+The whole menu can now be made smaller or larger: drag its top corner. Text and icons scale with the window and the size is remembered. Double-click the corner, or choose a size in the settings, to reset it. The edges still change only the width or height.
