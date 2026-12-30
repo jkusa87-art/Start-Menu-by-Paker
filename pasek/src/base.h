@@ -39,6 +39,7 @@ using std::max; using std::min;
 #include <vector>
 #include "paker-wersja.h"
 #include "moduly.h"
+#include "motywy.h"
 typedef std::wstring ws;
 using namespace Gdiplus;
 #define VER L"0.10.0"
@@ -86,15 +87,6 @@ static void regSet(const wchar_t* k, const wchar_t* v, DWORD d) { RegSetKeyValue
 // ---------- ustawienia ----------
 enum { ST_ISL, ST_BAR, ST_AIR, ST_LITE };
 enum { W_CAP = 1, W_WEA = 2, W_HW = 4, W_TRAY = 8, W_DATE = 16 };
-struct Skin { COLORREF d1, d2, l1, l2, ad, al; int hero; }; // motyw: tlo ciemne (dwa kolory przejscia), jasne, kolor wyrozniony w ciemnym i jasnym, postac
-enum { SK_CLASSIC, SK_FAIRY, SK_PAKER, SK_OCEAN, SK_FOREST, SK_SUNSET, NSKIN };
-static const Skin SKIN[NSKIN] = {
-    { RGB(24, 31, 48), RGB(24, 31, 48), RGB(250, 252, 255), RGB(250, 252, 255), RGB(232, 115, 12), RGB(232, 115, 12), 0 },
-    { RGB(50, 26, 78), RGB(28, 22, 62), RGB(247, 238, 255), RGB(255, 243, 226), RGB(244, 180, 58), RGB(132, 56, 184), 1 },
-    { RGB(40, 40, 43), RGB(24, 24, 26), RGB(243, 242, 240), RGB(229, 228, 226), RGB(247, 128, 24), RGB(190, 76, 8), 2 },
-    { RGB(8, 50, 78), RGB(6, 34, 62), RGB(228, 244, 252), RGB(222, 238, 250), RGB(64, 200, 226), RGB(0, 104, 146), 0 },
-    { RGB(20, 52, 38), RGB(14, 36, 32), RGB(236, 247, 235), RGB(226, 240, 230), RGB(134, 212, 100), RGB(36, 116, 48), 0 },
-    { RGB(82, 28, 56), RGB(42, 24, 66), RGB(255, 238, 226), RGB(252, 230, 240), RGB(255, 136, 98), RGB(190, 54, 66), 0 } };
 struct Settings {
     int style = ST_ISL, theme = 0, top = 0, color = 0, show = W_CAP | W_WEA | W_HW | W_TRAY | W_DATE, lang = 0, ad = 0, autoSet = 0, hero = 0, skin = 0, own = 1, alttab = 1, heroWas = 0, tmLen = 10, tmLeft = 0; long long tmEnd = 0; bool first = true, pinned = false;
     int pan[6] = { 1000, 1000, 1000, 1000, 1000, 1000 }, locAuto = -1; // wielkosc okienek w promilach; locAuto: 1 = miasto z lokalizacji Windows, 0 = wpisane
@@ -284,10 +276,9 @@ static Bitmap* getIcon(const ws& path, int size) {
 
 // ---------- rysowanie: jednostki logiczne, skala w Graphics ----------
 struct Theme { Color ink, dim, glass, solid, tile, line, hov, acc, onAcc; bool dark; int skin; Color glass2; }; static Theme g_t;
-static const COLORREF ACC[] = { RGB(232, 115, 12), RGB(37, 99, 201), RGB(192, 42, 107), RGB(15, 124, 128), RGB(106, 75, 196) };
 static const wchar_t* PERS = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 static Color argb(int a, int r, int g, int b) { return Color((BYTE)a, (BYTE)r, (BYTE)g, (BYTE)b); }
-static bool sysDark() { return !regDw(PERS, L"AppsUseLightTheme", 1); }
+static bool sysDark() { return !regDw(PERS, L"SystemUsesLightTheme", 1); }
 static bool highContrast() { HIGHCONTRASTW h = { sizeof h, 0, 0 }; return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof h, &h, 0) && (h.dwFlags & HCF_HIGHCONTRASTON); }
 static void setTheme() {
     bool d = g_s.theme == 2 || (!g_s.theme && sysDark()); COLORREF a = ACC[g_s.color]; bool lite = g_s.style == ST_LITE;

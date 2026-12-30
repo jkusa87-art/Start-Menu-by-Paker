@@ -73,6 +73,7 @@ Check "wybor: oba ($(Wyb 'HKLM'), $(Wyb))" ((Wyb 'HKLM') -eq 3 -and (Wyb) -eq 3)
 Check 'stary pasek usuniety' (-not (Test-Path $old) -and -not (Test-Path $oldKey) -and -not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Taskbar by Paker.lnk")); Check 'numer wersji' ((Get-ItemProperty $key).DisplayVersion -eq $v)
 Check "autostart paska z nowego folderu ($(Auto 'PakerTaskbar'))" ((Auto 'PakerTaskbar') -like "*$exe*/background"); Check 'autostart menu' ((Auto 'PakerMenuStart') -like "*$menu*/background")
 $x = [IO.File]::ReadAllText($data); Check 'pasek: motyw i przypiete zostaly' ($x -match '(?m)^skin=2' -and $x -match '(?m)^pin=.*charmap'); Check 'pasek Windows schowany' (-not (RealOn))
+$w = Get-ItemProperty 'HKCU:\Software\Paker\MenuPasek'; Check "wspolne: tryb z menu, motyw z paska ($($w.Tryb), $($w.Motyw), $($w.Kolor))" ($w.Tryb -eq 2 -and $w.Motyw -eq 2)
 Start-Process $menu '/exit' -Wait; Start-Sleep 2; $x = [IO.File]::ReadAllText($md); Check 'menu: tryb i przypiete zostaly' ($x -match '(?m)^theme=2' -and $x -match '(?m)^pin=.*win\.ini'); Check 'zamkniecie menu nie zamyka paska' (BarOn)
 Start-Process $menu '/background'; Start-Sleep 5
 
@@ -88,6 +89,18 @@ KlikPasek; Check 'ustawienia menu: pasek wlaczony' (Wait 15 { BarOn }); Start-Sl
 function At($x, $y) { $z = [U]::Rect([U]::FindWindow('PakerTaskbarPanel', $n0)); $s = ($z[2] - $z[0]) / 560; [U]::Click([int]($z[0] + $x * $s), [int]($z[1] + $y * $s)) }
 Start-Process $exe '/settings'; Start-Sleep 3; At 412 97; Start-Sleep 1; Shot '05-ustawienia-paska'; At 147 565; Check 'ustawienia paska: menu wylaczone' (Wait 10 { -not (MenuOn) }); Start-Sleep 1; Shot '06-menu-wylaczone'; Check 'ustawienia paska: zapis' ((Wyb) -eq 2 -and -not (Auto 'PakerMenuStart'))
 Start-Process $Setup '/S' -Wait; Check 'aktualizacja szanuje wybor z ustawien' ((Wait 15 { BarOn }) -and -not (MenuOn) -and (Wyb) -eq 2); Start-Sleep 2
+
+# 3b. wspolny tryb, jezyk, motyw i kolor: zmiana w jednym programie od razu dziala w drugim
+Start-Process $Setup '/S /MODULY=oba' -Wait; Wait 20 { BarOn } | Out-Null; Start-Sleep 5
+function Wsp($n) { (Get-ItemProperty 'HKCU:\Software\Paker\MenuPasek').$n }
+function Klik($x, $y) { $q = [U]::Rect([U]::FindWindow('PakerMenuSet', $n0)); $s = [math]::Min(1.0, ($q[2] - $q[0] - 16) / 550); [U]::Click([int]($q[0] + 8 + $x * $s), [int]($q[3] - 8 - (758 - $y) * $s)); Start-Sleep -Milliseconds 700 }
+function Plik($p, $r) { Wait 5 { ([IO.File]::ReadAllText($p)) -match "(?m)^$r" } }
+function OtworzMenu { [U]::SetCursorPos(700, 300) | Out-Null; [U]::keybd_event(0x5B, 0, 1, [UIntPtr]::Zero); [U]::keybd_event(0x5B, 0, 3, [UIntPtr]::Zero); Start-Sleep 2 }
+Start-Process $menu '/settings'; Start-Sleep 3; Klik 274 88; Shot '10-wyglad'; Klik 273 205; Check 'motyw z menu trafia do paska' ((Plik $data 'skin=1') -and (Wsp 'Motyw') -eq 1); Start-Sleep 1; Shot '11-wrozka'
+Klik 99 451; Check 'kolor z menu trafia do paska' ((Plik $data 'color=1') -and (Plik $data 'own=0')); Klik 441 205; Klik 315 451; Check 'kolor motywu wraca' (Plik $data 'own=1'); [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; OtworzMenu; Shot '12-menu-paker-ciemne'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+Start-Process $exe '/settings'; Start-Sleep 3; At 412 97; Start-Sleep 1; At 280 179; Check 'tryb z paska trafia do menu' (Plik $md 'theme=1'); At 280 259; Check 'jezyk z paska trafia do menu' (Plik $md 'lang=1'); [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+$n = 0; foreach ($y in 205, 327) { foreach ($x in 105, 273, 441) { Start-Process $menu '/settings'; Start-Sleep 2; Klik 274 88; Klik $x $y; if ($n -eq 0) { Shot '13-wyglad-jasny' }; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; OtworzMenu; Shot "14-menu-motyw-$n"; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; $n++ } }
+Check 'ostatni motyw zapisany w obu' ((Wsp 'Motyw') -eq 5 -and (Plik $data 'skin=5')); Get-Process MenuStart | Stop-Process -Force; Start-Sleep 1; Start-Process $menu '/background'; Start-Sleep 5; OtworzMenu; Shot '15-po-ponownym-uruchomieniu'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
 
 # 4. wybor w instalatorze
 $p = Start-Process $Setup '/LANG=1045' -PassThru; Start-Sleep 5; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2; Shot '07-instalator-wybor'; Stop-Process $p -Force; Start-Sleep 1

@@ -43,6 +43,7 @@ using std::min; using std::max;
 #include <climits>
 #include "paker-wersja.h"
 #include "moduly.h"
+#include "motywy.h"
 typedef std::wstring ws;
 #define VER L"0.10.0"
 
@@ -72,7 +73,7 @@ static std::atomic<bool> g_paused{ false };
 
 // ---------- ustawienia ----------
 struct Settings {
-    std::atomic<int> style{ 0 }, theme{ 0 }, pos{ 0 }, big{ 1 }, winKey{ 1 }, click{ 1 }, frequent{ 1 }, store{ 1 }, size{ 0 }, allFirst{ 0 }, pwr{ 1 }, icon{ 0 }, radial{ 1 }, winMenu{ 1 }, capsule{ 0 }, zoom{ 100 }; // icon: ikona przy zegarze, domyslnie ukryta
+    std::atomic<int> style{ 0 }, theme{ 0 }, pos{ 0 }, big{ 1 }, winKey{ 1 }, click{ 1 }, frequent{ 1 }, store{ 1 }, size{ 0 }, allFirst{ 0 }, pwr{ 1 }, icon{ 0 }, radial{ 1 }, winMenu{ 1 }, capsule{ 0 }, zoom{ 100 }, skin{ 0 }, color{ 1 }, own{ 1 }; /* motyw i kolor: moduly.h */ // icon: ikona przy zegarze, domyslnie ukryta
     int capX = INT_MIN, capY = 0; /* srodek i gora kapsuly; INT_MIN = u gory na srodku */ int lang = 0, ad = 0, autoSet = 0; // lang: 0 = jezyk systemu, dalej numer + 1; ad = ktory program na pasku
     int right = 0x7FFF, cw = 0, ch = 0; ULONGLONG since = 0; // wlasny rozmiar; od kiedy oznaczac nowe programy
     std::vector<ws> pins; std::map<ws, int> runs; std::set<ws> hidden; bool first = true;
@@ -403,11 +404,18 @@ struct Theme { COLORREF bg, bg2, text, dim, hover, line, accent; bool dark; } g_
 static double g_k = 1; static int S(double v) { return (int)(v * g_k + .5); }
 static HFONT g_f, g_fb, g_fs;
 static DWORD regDw(const wchar_t* k, const wchar_t* v, DWORD d) { DWORD r = d, n = 4; RegGetValueW(HKEY_CURRENT_USER, k, v, RRF_RT_REG_DWORD, 0, &r, &n); return r; }
+static COLORREF mix(COLORREF a, COLORREF b, double t) { auto f = [&](int x, int y) { return (int)(x + (y - x) * t + .5); }; return RGB(f(GetRValue(a), GetRValue(b)), f(GetGValue(a), GetGValue(b)), f(GetBValue(a), GetBValue(b))); }
+static int g_skin; // motyw naprawde uzyty (0 przy wysokim kontrascie)
 static void setTheme() {
     bool d = g_s.theme == 2 || (g_s.theme == 0 && !regDw(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", 1));
-    COLORREF ac = d ? RGB(64, 138, 240) : RGB(29, 111, 216); // paleta: #1D6FD8, pomarancz #F26522, granat #141A24
+    HIGHCONTRASTW hc = { sizeof hc, 0, 0 }; bool con = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON); int sk = con ? 0 : (int)g_s.skin; const Skin& z = SKIN[sk];
+    COLORREF ac = sk && g_s.own ? d ? z.ad : z.al : g_s.color == 1 ? d ? RGB(64, 138, 240) : RGB(29, 111, 216) : ACC[g_s.color]; g_skin = sk;
     if (d) g_t = { RGB(30,37,50), RGB(43,52,68), RGB(255,255,255), RGB(160,170,186), RGB(48,59,78), RGB(54,64,82), ac, true };
     else g_t = { RGB(255,255,255), RGB(236,240,246), RGB(30,36,43), RGB(94,106,124), RGB(233,241,251), RGB(221,227,236), ac, false };
+    if (sk) { const COLORREF W = RGB(255, 255, 255); COLORREF x = d ? z.d1 : z.l1; // karta troche jasniejsza od tla motywu, napisy bez zmian
+        if (d) { g_t.bg = mix(x, W, .05); g_t.bg2 = mix(x, W, .13); g_t.dim = RGB(190, 198, 212); g_t.hover = mix(g_t.bg, ac, .16); g_t.line = mix(g_t.bg, ac, .3); }
+        else { g_t.bg = mix(x, W, .55); g_t.bg2 = mix(x, ac, .08); g_t.dim = RGB(78, 88, 106); g_t.hover = mix(g_t.bg, ac, .13); g_t.line = mix(x, ac, .22); } }
+    else if (g_s.color != 1) { g_t.hover = mix(g_t.bg, ac, d ? .16 : .1); }
     // natywne menu (styl klasyczny, menu kontekstowe) w tym samym motywie
     static HMODULE ux = LoadLibraryExW(L"uxtheme.dll", 0, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (ux) { auto f = (int(WINAPI*)(int))(void*)GetProcAddress(ux, MAKEINTRESOURCEA(135)); auto g = (void(WINAPI*)())(void*)GetProcAddress(ux, MAKEINTRESOURCEA(136)); if (f) f(d ? 2 : 3); if (g) g(); }
@@ -437,20 +445,25 @@ static void bmp(HDC dc, HBITMAP b, int x, int y, int s) {
     double q = min(1.0, min(s / (double)m.bmWidth, s / (double)abs(m.bmHeight))); int w = (int)(m.bmWidth * q), h = (int)(abs(m.bmHeight) * q);
     AlphaBlend(dc, x + (s - w) / 2, y + (s - h) / 2, w, h, d, 0, 0, m.bmWidth, abs(m.bmHeight), f); SelectObject(d, o); DeleteDC(d);
 }
-static COLORREF onAccent(COLORREF c) { return (GetRValue(c) * 299 + GetGValue(c) * 587 + GetBValue(c) * 114) / 1000 > 150 ? RGB(0, 0, 0) : RGB(255, 255, 255); }
+static COLORREF onAccent(COLORREF c) { return (GetRValue(c) * 299 + GetGValue(c) * 587 + GetBValue(c) * 114) / 1000 > 135 ? RGB(0, 0, 0) : RGB(255, 255, 255); }
 static void paintBuf(HWND h, std::function<void(HDC, RECT)> f) {
     PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r); HDC m = CreateCompatibleDC(dc); HBITMAP b = CreateCompatibleBitmap(dc, r.right, r.bottom); HGDIOBJ o = SelectObject(m, b), fo = GetCurrentObject(m, OBJ_FONT);
     f(m, r); BitBlt(dc, 0, 0, r.right, r.bottom, m, 0, 0, SRCCOPY); SelectObject(m, fo); SelectObject(m, o); DeleteObject(b); DeleteDC(m); EndPaint(h, &ps);
 }
 
-static COLORREF mix(COLORREF a, COLORREF b, double t) { auto f = [&](int x, int y) { return (int)(x + (y - x) * t + .5); }; return RGB(f(GetRValue(a), GetRValue(b)), f(GetGValue(a), GetGValue(b)), f(GetBValue(a), GetBValue(b))); }
 static COLORREF accText() { return g_t.dark ? mix(g_t.accent, RGB(255, 255, 255), .55) : mix(g_t.accent, RGB(0, 0, 0), .3); } // kolor akcentu czytelny jako tekst
 static void card(HDC dc, RECT r, int rad, COLORREF c) { rr(dc, r, rad, mix(g_t.line, c, .15)); int b = max(1, S(1)); InflateRect(&r, -b, -b); rr(dc, r, rad - b, c); }
 static void backdrop(HDC dc, RECT r) { // miekki gradient z poswiatami; liczony raz na rozmiar i motyw
-    static HBITMAP bm = 0; static int bw, bh, bd = -1; int w = r.right, h = r.bottom; HDC m = CreateCompatibleDC(dc);
-    if (!bm || bw != w || bh != h || bd != g_t.dark) {
-        if (bm) DeleteObject(bm); bm = CreateCompatibleBitmap(dc, w, h); bw = w; bh = h; bd = g_t.dark; HGDIOBJ o = SelectObject(m, bm);
-        { using namespace Gdiplus; Graphics g(m); bool d = g_t.dark; LinearGradientBrush lb(Rect(-1, -1, w + 2, h + 2), d ? Color(255, 22, 29, 41) : Color(255, 247, 249, 252), d ? Color(255, 17, 22, 31) : Color(255, 233, 240, 249), LinearGradientModeVertical); g.FillRectangle(&lb, 0, 0, w, h);
+    static HBITMAP bm = 0; static int bw, bh, bd = -1; int key = g_t.dark | g_skin << 1 | (int)g_t.accent << 5; int w = r.right, h = r.bottom; HDC m = CreateCompatibleDC(dc);
+    if (!bm || bw != w || bh != h || bd != key) {
+        if (bm) DeleteObject(bm); bm = CreateCompatibleBitmap(dc, w, h); bw = w; bh = h; bd = key; HGDIOBJ o = SelectObject(m, bm);
+        if (g_skin) { using namespace Gdiplus; Graphics g(m); g.SetSmoothingMode(SmoothingModeAntiAlias); bool d = g_t.dark; const Skin& z = SKIN[g_skin]; auto c = [](COLORREF x, int a = 255) { return Color((BYTE)a, GetRValue(x), GetGValue(x), GetBValue(x)); };
+            LinearGradientBrush lb(Rect(-1, -1, w + 2, h + 2), c(d ? z.d1 : z.l1), c(d ? z.d2 : z.l2), LinearGradientModeForwardDiagonal); g.FillRectangle(&lb, 0, 0, w, h);
+            { REAL R = (REAL)(.6 * max(w, h)); GraphicsPath p; p.AddEllipse((REAL)w - R, -R, 2 * R, 2 * R); PathGradientBrush b(&p); b.SetCenterColor(c(g_t.accent, d ? 56 : 48)); Color e = c(g_t.accent, 0); int n = 1; b.SetSurroundColors(&e, &n); g.FillPath(&b, &p); }
+            double q = max(.5, g_k), lw = w / q, lh = h / q; g.ScaleTransform((REAL)q, (REAL)q); // wzor: gwiazdki i pasy na calosci, krajobraz na dole
+            if (g_skin == SK_FAIRY) for (int i = 0; i * 84 < lh; i++) { GraphicsState st = g.Save(); g.TranslateTransform((REAL)(-i * 1040), (REAL)(i * 84)); motywWzor(g, g_skin, d, i * 1040, 0, lw, 84, lw, false); g.Restore(st); }
+            else if (g_skin == SK_PAKER) motywWzor(g, g_skin, d, 0, 0, lw, lh, lw, false); else motywWzor(g, g_skin, d, 0, lh - 120, lw, 120, lw, false); }
+        else { using namespace Gdiplus; Graphics g(m); bool d = g_t.dark; LinearGradientBrush lb(Rect(-1, -1, w + 2, h + 2), d ? Color(255, 22, 29, 41) : Color(255, 247, 249, 252), d ? Color(255, 17, 22, 31) : Color(255, 233, 240, 249), LinearGradientModeVertical); g.FillRectangle(&lb, 0, 0, w, h);
             auto glow = [&](double cx, double cy, double rad, Color c) { REAL R = (REAL)(rad * max(w, h)); GraphicsPath p; p.AddEllipse((REAL)(cx * w) - R, (REAL)(cy * h) - R, 2 * R, 2 * R); PathGradientBrush b(&p); b.SetCenterColor(c); Color e(0, c.GetR(), c.GetG(), c.GetB()); int n = 1; b.SetSurroundColors(&e, &n); REAL f[] = { 0, .35f, 1 }, q[] = { 0, .22f, 1 }; b.SetBlend(f, q, 3); g.FillPath(&b, &p); };
             glow(.98, .02, .55, d ? Color(120, 24, 112, 124) : Color(200, 178, 238, 236)); glow(1.0, .75, .6, d ? Color(130, 32, 74, 150) : Color(190, 186, 212, 252)); glow(.02, 1.0, .45, d ? Color(105, 160, 84, 30) : Color(170, 255, 208, 170)); glow(.0, .1, .4, d ? Color(80, 40, 84, 160) : Color(130, 196, 218, 252)); }
         SelectObject(m, o);
@@ -611,7 +624,7 @@ static Gdiplus::Bitmap* avatar() { // zdjecie konta Windows, jesli jest
     if (GetTokenInformation(t, TokenUser, u, sizeof u, &n)) { LPWSTR sid = 0; if (ConvertSidToStringSidW(((TOKEN_USER*)u)->User.Sid, &sid)) { wchar_t p[MAX_PATH]; DWORD z = sizeof p; if (!RegGetValueW(HKEY_LOCAL_MACHINE, (ws(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AccountPicture\\Users\\") + sid).c_str(), L"Image96", RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, 0, p, &z)) { auto* x = new Gdiplus::Bitmap(p); if (x->GetLastStatus() == Gdiplus::Ok && x->GetWidth()) b = x; else delete x; } LocalFree(sid); } }
     CloseHandle(t); return b;
 }
-static COLORREF newText() { return g_t.dark ? RGB(255, 176, 96) : RGB(178, 74, 0); } // pomarancz czytelny jako tekst
+static COLORREF newText() { return g_t.dark ? RGB(255, 176, 96) : g_skin ? RGB(158, 64, 0) : RGB(178, 74, 0); } // pomarancz czytelny jako tekst
 static void selRow(HDC dc, RECT q, COLORREF c) { rr(dc, q, S(8), c); RECT b = { q.left + S(1), (q.top + q.bottom) / 2 - S(8), q.left + S(4), (q.top + q.bottom) / 2 + S(8) }; rr(dc, b, S(1.5), g_t.accent); }
 static ws cmdIcon(const ws& c) { if (c.compare(0, 9, L"search-ms") == 0) return L"res:shell32.dll|22"; if (c.compare(0, 12, L"ms-settings:") == 0 || c == L"windowsdefender:") return SETICON; wchar_t b[MAX_PATH]; if (SearchPathW(0, c.c_str(), L".exe", MAX_PATH, b, 0)) return b; return PathFileExistsW(c.c_str()) ? c : L"res:shell32.dll|24"; }
 static void paintMenu(HDC dc, RECT rc) {
@@ -934,13 +947,16 @@ static void loadAd() { // jeden program na otwarcie ustawien, bez animacji
         auto* r = new AdRes{ {}, 0 }; if (!v.empty()) { r->ad = v[turn % v.size()]; std::string p; if (!r->ad.icon.empty() && download(L"/" + u16(r->ad.icon), 200000, p)) if (IStream* s = SHCreateMemStream((const BYTE*)p.data(), (UINT)p.size())) { std::unique_ptr<Gdiplus::Bitmap> b(Gdiplus::Bitmap::FromStream(s)); if (b && b->GetLastStatus() == Gdiplus::Ok && b->GetWidth() <= 1024 && b->GetHeight() <= 1024) r->pic = b->Clone(0, 0, b->GetWidth(), b->GetHeight(), PixelFormat32bppARGB); s->Release(); } }
         CoUninitialize(); if (!PostMessageW(g_main, WM_AD, 0, (LPARAM)r)) { delete r->pic; delete r; } }).detach();
 }
-struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 758, NCH = 5; enum { O_THEMEROW = 1, O_PLACE = 100, O_PWR = 250, O_AD = 300, O_FEED = 400, O_HELP = 450, O_BAR = 460, O_OK = 500, O_TAB = 600, O_THEME = 610, O_LNG = 620 }; static int g_tab = 0; // 0 = Ustawienia (tryb i jezyk), 1 = Ustawienia programu
+struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 758, NCH = 5; enum { O_THEMEROW = 1, O_PLACE = 100, O_PWR = 250, O_AD = 300, O_FEED = 400, O_HELP = 450, O_BAR = 460, O_SKIN = 640, O_COL = 650, O_OK = 500, O_TAB = 600, O_THEME = 610, O_LNG = 620 }; static int g_tab = 0; // 0 = Ustawienia (tryb i jezyk), 1 = Ustawienia programu
 static void setLayout() {
-    double k = g_k; g_k = g_sk; g_ctl.clear(); auto& o = opts(); for (int i = 0; i < 2; i++) g_ctl.push_back({ { S(12 + i * 226), S(70), S(234 + i * 226), S(106) }, O_TAB, i });
+    double k = g_k; g_k = g_sk; g_ctl.clear(); auto& o = opts(); for (int i = 0; i < 3; i++) g_ctl.push_back({ { S(12 + i * 175.5), S(70), S(186 + i * 175.5), S(106) }, O_TAB, i == 0 ? 0 : 3 - i }); // Ustawienia, Wyglad, Ustawienia programu
     if (!g_tab) {
         for (int i = 0; i < 3; i++) g_ctl.push_back({ { S(24 + i * 168), S(124), S(186 + i * 168), S(164) }, O_THEME, i });
         for (int i = 0; i <= NLANG; i++) g_ctl.push_back({ { S(24 + i % 2 * 252), S(204 + i / 2 * 41), S(270 + i % 2 * 252), S(240 + i / 2 * 41) }, O_LNG, i });
         g_ctl.push_back({ { S(322), S(536), S(522), S(562) }, O_FEED, 0 }); g_ctl.push_back({ { S(24), S(576), S(270), S(612) }, O_BAR, 0 }); g_ctl.push_back({ { S(276), S(576), S(522), S(612) }, O_HELP, 0 });
+    } else if (g_tab == 2) {
+        for (int i = 0; i < NSKIN; i++) g_ctl.push_back({ { S(24 + i % 3 * 168), S(150 + i / 3 * 122), S(186 + i % 3 * 168), S(262 + i / 3 * 122) }, O_SKIN, i });
+        for (int i = 0; i < (g_s.skin ? 6 : 5); i++) g_ctl.push_back({ { S(24 + i * 54), S(430), S(66 + i * 54), S(472) }, O_COL, i }); // szosty: kolor motywu
     } else {
         int y = S(118); for (int i = 0; i < NCH; i++) { if (i == O_THEMEROW) continue; int n = (int)o[i].ch.size(), w = S(n == 3 ? 92 : 112), x = S(526) - n * w; for (int j = 0; j < n; j++) g_ctl.push_back({ { x + j * w, y + S(3), x + (j + 1) * w - S(4), y + S(33) }, i, j }); y += S(36); }
         g_ctl.push_back({ { S(368), y + S(3), S(522), y + S(33) }, O_PWR, 0 }); y += S(44); // dalej przelaczniki w dwoch kolumnach
@@ -960,11 +976,22 @@ static void setIcon(Gdiplus::Graphics& g, const Ctl& c, int x, int y, int d, COL
     else if (c.v == 1) { g.FillEllipse(&b, X + f * .28f, Y + f * .28f, f * .44f, f * .44f); for (int i = 0; i < 8; i++) { float a = i * .7853982f, u = cosf(a), w = sinf(a); g.DrawLine(&p, X + f / 2 + u * f * .36f, Y + f / 2 + w * f * .36f, X + f / 2 + u * f * .5f, Y + f / 2 + w * f * .5f); } }
     else { Gdiplus::GraphicsPath h, z; h.AddEllipse(X, Y, f, f); z.AddEllipse(X + f * .35f, Y - f * .12f, f * .85f, f * .85f); Gdiplus::Region r(&h); r.Exclude(&z); g.FillRegion(&b, &r); }
 }
+static const wchar_t* skinName(int i) { const wchar_t* n[NSKIN] = { T(L"Klasyczny", L"Classic"), T(L"Wróżka", L"Fairy"), L"Paker", T(L"Ocean", L"Ocean"), T(L"Las", L"Forest"), T(L"Zachód słońca", L"Sunset") }; return n[i]; }
+static void skinTile(HDC dc, Gdiplus::Graphics& g, const Ctl& c, HFONT f, HFONT small) { // probka motywu: tlo, wzor, kolor i nazwa
+    using namespace Gdiplus; const Skin& s = SKIN[c.v]; bool on = g_s.skin == c.v, d = g_t.dark; auto col = [](COLORREF x) { return Color(GetRValue(x), GetGValue(x), GetBValue(x)); }; COLORREF ac = c.v ? d ? s.ad : s.al : g_s.color == 1 ? RGB(64, 138, 240) : ACC[g_s.color];
+    RectF r((REAL)c.r.left, (REAL)c.r.top, (REAL)(c.r.right - c.r.left), (REAL)(c.r.bottom - c.r.top)); REAL q = (REAL)(2 * S(12)); GraphicsPath p; p.AddArc(r.X, r.Y, q, q, 180, 90); p.AddArc(r.GetRight() - q, r.Y, q, q, 270, 90); p.AddArc(r.GetRight() - q, r.GetBottom() - q, q, q, 0, 90); p.AddArc(r.X, r.GetBottom() - q, q, q, 90, 90); p.CloseFigure();
+    LinearGradientBrush b(RectF(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2), col(d ? s.d1 : s.l1), col(d ? s.d2 : s.l2), LinearGradientModeForwardDiagonal); g.FillPath(&b, &p); GraphicsState st = g.Save(); g.SetClip(&p); g.TranslateTransform(r.X, r.Y); g.ScaleTransform((REAL)g_k, (REAL)g_k); motywWzor(g, c.v, d, 0, 0, r.Width / g_k, r.Height / g_k, r.Width / g_k, false); g.Restore(st);
+    for (int i = 0; i < 4; i++) { SolidBrush k(col(i == 3 ? g_t.text : ac)); g.FillRectangle(&k, r.X + r.Width / 2 + S(-15 + (i & 1) * 16), r.Y + S(24 + (i >> 1) * 16), (REAL)S(13), (REAL)S(13)); }
+    Pen e(col(on ? ac : g_t.line), (REAL)(on ? 3 * g_k : max(1., g_k))); g.DrawPath(&e, &p); g.Flush(FlushIntentionSync); ws t = skinName(c.v); RECT z = { c.r.left + S(6), c.r.bottom - S(42), c.r.right - S(6), c.r.bottom - S(12) }; text(dc, t, z, g_t.text, textW(dc, t, f) > z.right - z.left ? small : f, DT_CENTER);
+}
 static void paintSet(HDC dc, RECT rc) {
-    double k = g_k; g_k = g_sk; HFONT f = mkFont(14, 400), b = mkFont(20, 600), s = mkFont(12, 400), sb = mkFont(14, 600); backdrop(dc, rc); if (g_tab) { card(dc, { S(12), S(112), S(SW_ - 12), S(302) }, S(12), g_t.bg); card(dc, { S(12), S(308), S(SW_ - 12), S(487) }, S(12), g_t.bg); } else card(dc, { S(12), S(112), S(SW_ - 12), S(SH_ - 110) }, S(12), g_t.bg); { RECT br = { 0, S(SH_ - 48), rc.right, rc.bottom }; fill(dc, br, g_t.bg); }
+    double k = g_k; g_k = g_sk; HFONT f = mkFont(14, 400), b = mkFont(20, 600), s = mkFont(12, 400), sb = mkFont(14, 600); backdrop(dc, rc); if (g_tab == 1) { card(dc, { S(12), S(112), S(SW_ - 12), S(302) }, S(12), g_t.bg); card(dc, { S(12), S(308), S(SW_ - 12), S(487) }, S(12), g_t.bg); } else card(dc, { S(12), S(112), S(SW_ - 12), S(SH_ - 110) }, S(12), g_t.bg); { RECT br = { 0, S(SH_ - 48), rc.right, rc.bottom }; fill(dc, br, g_t.bg); }
     HICON ic = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(1), IMAGE_ICON, S(44), S(44), 0); DrawIconEx(dc, S(22), S(16), ic, S(44), S(44), 0, 0, DI_NORMAL); DestroyIcon(ic);
     text(dc, APPNAME, { S(78), S(14), S(520), S(40) }, g_t.text, b); text(dc, ws(T(L"otworzy wszystko po staremu", L"opens everything the classic way")) + L"  ·  " VER L"  ·  pakersoft.com", { S(78), S(40), S(526), S(60) }, g_t.dim, s);
-    auto& o = opts(); if (!g_tab) text(dc, T(L"Język", L"Language"), { S(24), S(172), S(340), S(200) }, g_t.text, sb); else {
+    auto& o = opts(); if (!g_tab) text(dc, T(L"Język", L"Language"), { S(24), S(172), S(340), S(200) }, g_t.text, sb); else if (g_tab == 2) {
+        text(dc, T(L"Motyw", L"Theme"), { S(24), S(118), S(520), S(146) }, g_t.text, sb); text(dc, T(L"Kolor", L"Color"), { S(24), S(398), S(520), S(426) }, g_t.text, sb);
+        RECT n = { S(24), S(494), S(522), S(560) }; SelectObject(dc, f); SetTextColor(dc, g_t.dim); DrawTextW(dc, T(L"Motyw, kolor, tryb i język są wspólne dla menu Start i paska zadań.", L"Theme, color, mode and language are shared by the Start menu and the taskbar."), -1, &n, DT_WORDBREAK | DT_NOPREFIX);
+    } else {
     int y = S(118); for (int i = 0; i < NCH; i++) { if (i == O_THEMEROW) continue; auto& x = o[i]; int rx = 526 - (int)x.ch.size() * (x.ch.size() == 3 ? 92 : 112) - 6; text(dc, T(x.pl, x.en), { S(24), y, S(rx), y + S(36) }, g_t.text, f); y += S(36); }
     text(dc, T(L"Przycisk zasilania", L"Power button"), { S(24), y, S(360), y + S(36) }, g_t.text, f); y += S(44);
     for (int i = NCH; i < (int)o.size(); i++) { int c = (i - NCH) % 2, yy = y + (i - NCH) / 2 * S(36); ws t = T(o[i].pl, o[i].en); RECT q = { S(c ? 288 : 24), yy, S(c ? 474 : 210), yy + S(36) }; text(dc, t, q, g_t.text, textW(dc, t, f) > q.right - q.left ? s : f); } y += S(180);
@@ -979,7 +1006,10 @@ static void paintSet(HDC dc, RECT rc) {
         if (c.o == O_BAR) { bool on = moduly::wlaczony(moduly::PASEK); int b1 = max(1, S(1)), d = S(16); rr(dc, c.r, S(9), on ? g_t.accent : g_t.line); RECT z = c.r; InflateRect(&z, -b1, -b1); rr(dc, z, S(8), on ? mix(g_t.bg, g_t.accent, g_t.dark ? .28 : .12) : g_t.bg); // drugi program: Pasek Zadan
             int x = c.r.left + S(12), y = (c.r.top + c.r.bottom - d) / 2; Gdiplus::Pen p(Gdiplus::Color(GetRValue(g_t.text), GetGValue(g_t.text), GetBValue(g_t.text)), (float)max(1.2, 1.5 * g_k)); gp.DrawRectangle(&p, x, y, d, d); if (on) { gp.DrawLine(&p, x + d * 2 / 10, y + d / 2, x + d * 4 / 10, y + d * 7 / 10); gp.DrawLine(&p, x + d * 4 / 10, y + d * 7 / 10, x + d * 8 / 10, y + d * 3 / 10); }
             ws t = T(L"Pasek Zadań by Paker", L"Taskbar by Paker"); RECT q = { x + d + S(8), c.r.top, c.r.right - S(6), c.r.bottom }; text(dc, t, q, g_t.text, textW(dc, t, sb) > q.right - q.left ? s : sb); continue; }
-        if (c.o == O_TAB) { bool on = g_tab == c.v; ws t = c.v ? T(L"Ustawienia programu", L"Program settings") : T(L"Ustawienia", L"Settings"); text(dc, t, c.r, on ? g_t.text : g_t.dim, sb, DT_CENTER); if (on) rr(dc, { c.r.left + S(8), c.r.bottom - S(4), c.r.right - S(8), c.r.bottom - S(1) }, S(1), g_t.accent); continue; }
+        if (c.o == O_SKIN) { skinTile(dc, gp, c, sb, s); continue; }
+        if (c.o == O_COL) { bool on = c.v == 5 ? g_s.own != 0 : g_s.color == c.v && !(g_s.skin && g_s.own); COLORREF q = c.v == 5 ? g_t.dark ? SKIN[g_s.skin].ad : SKIN[g_s.skin].al : c.v == 1 ? g_t.dark ? RGB(64, 138, 240) : RGB(29, 111, 216) : ACC[c.v]; RECT z = c.r;
+            if (on) { rr(dc, z, S(21), g_t.text); InflateRect(&z, -S(2), -S(2)); rr(dc, z, S(19), g_t.bg); } z = c.r; InflateRect(&z, -S(4), -S(4)); rr(dc, z, S(17), q); if (on) { int cx = (z.left + z.right) / 2, cy = (z.top + z.bottom) / 2; lines(dc, { { cx - S(6), cy }, { cx - S(2), cy + S(4) }, { cx + S(6), cy - S(5) } }, onAccent(q), 2.4); } continue; }
+        if (c.o == O_TAB) { bool on = g_tab == c.v; ws t = c.v == 2 ? T(L"Wygląd", L"Appearance") : c.v ? T(L"Ustawienia programu", L"Program settings") : T(L"Ustawienia", L"Settings"); text(dc, t, c.r, on ? g_t.text : g_t.dim, textW(dc, t, sb) > c.r.right - c.r.left - S(8) ? s : sb, DT_CENTER); if (on) rr(dc, { c.r.left + S(8), c.r.bottom - S(4), c.r.right - S(8), c.r.bottom - S(1) }, S(1), g_t.accent); continue; }
         if (c.o == O_THEME || c.o == O_LNG) { // jednakowe przyciski trybu i jezyka, jak w innych programach Paker
             bool on = c.o == O_THEME ? g_s.theme == c.v : g_s.lang == c.v; int b1 = max(1, S(1)), d = S(c.o == O_LNG && c.v ? 22 : 18); rr(dc, c.r, S(9), on ? g_t.accent : g_t.line); RECT z = c.r; InflateRect(&z, -b1, -b1); rr(dc, z, S(8), on ? mix(g_t.bg, g_t.accent, g_t.dark ? .28 : .12) : g_t.bg);
             ws t = c.o == O_LNG ? c.v ? LNAME[c.v - 1] : T(L"Język systemu", L"System language") : T(o[O_THEMEROW].ch[c.v].first, o[O_THEMEROW].ch[c.v].second); HFONT tf = on ? sb : f; int w = textW(dc, t, tf), x = c.o == O_LNG ? c.r.left + S(12) + (S(22) - d) / 2 : (c.r.left + c.r.right - d - S(8) - w) / 2, y = (c.r.top + c.r.bottom - d) / 2;
@@ -994,7 +1024,7 @@ static void paintSet(HDC dc, RECT rc) {
         if (c.v == 0) { RECT z = { c.r.left - S(3), c.r.top - S(1), S(526) - S(1), c.r.bottom + S(1) }; rr(dc, z, S(10), g_t.bg2); if (g_foc == (int)i) { RECT z2 = c.r; rr(dc, z2, S(8), g_t.text); } }
         if (on) { RECT z = c.r; if (g_foc == (int)i) InflateRect(&z, -S(2), -S(2)); rr(dc, z, S(8), g_t.accent); } InflateRect(&q, -S(4), 0); text(dc, t, q, on ? onAccent(g_t.accent) : g_t.text, textW(dc, t, f) > q.right - q.left ? s : f, DT_CENTER);
     }
-    if (g_tab) { RECT n = { S(24), S(SH_ - 103), S(398), S(SH_ - 52) }; SelectObject(dc, s); SetTextColor(dc, g_t.dim); DrawTextW(dc, T(L"Shift + klawisz Windows albo Shift + kliknięcie Start otwiera menu systemowe. Prawy przycisk myszy w pustym miejscu menu: ustawienia i zakończenie programu.", L"Shift + Windows key or Shift + clicking Start opens the system menu. Right-click an empty spot in the menu for settings and exit."), -1, &n, DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS); }
+    if (g_tab == 1) { RECT n = { S(24), S(SH_ - 103), S(398), S(SH_ - 52) }; SelectObject(dc, s); SetTextColor(dc, g_t.dim); DrawTextW(dc, T(L"Shift + klawisz Windows albo Shift + kliknięcie Start otwiera menu systemowe. Prawy przycisk myszy w pustym miejscu menu: ustawienia i zakończenie programu.", L"Shift + Windows key or Shift + clicking Start opens the system menu. Right-click an empty spot in the menu for settings and exit."), -1, &n, DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS); }
     { // pasek rodziny
         int t = S(SH_ - 48); fill(dc, { 0, t, rc.right, t + 1 }, g_t.line); bool has = !g_ad.ad.id.empty(); ws ti = has ? g_ad.ad.title[g_lang] : L"Paker by Paker", tx = has ? g_ad.ad.text[g_lang] : T(L"spakuje wszystko", L"packs everything"), see = T(L"Zobacz", L"View");
         int wi = g_ad.pic ? S(32) + S(10) : 0, wt = textW(dc, ti, sb), wx = textW(dc, tx, f), ws2 = textW(dc, see, sb) + S(26), room = S(SW_) - S(24) - wi - wt - ws2 - S(20); wx = max(0, min(wx, room)); int x = (S(SW_) - (wi + wt + S(10) + wx + S(10) + ws2)) / 2, cy = t + S(24); x = max(x, S(8));
@@ -1007,25 +1037,28 @@ static void paintSet(HDC dc, RECT rc) {
 static void tray(DWORD op); static void capApply();
 static void radialKey() { UnregisterHotKey(g_main, 1); if (g_s.radial) RegisterHotKey(g_main, 1, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'Q'); UnregisterHotKey(g_main, 2); if (g_s.winMenu) RegisterHotKey(g_main, 2, MOD_WIN | MOD_ALT | MOD_NOREPEAT, 'O') /* W zajmuje Windows */; }
 static void setLang() { g_lang = g_s.lang ? g_s.lang - 1 : sysLang(); }
+static void wspolneWez() { auto w = moduly::wspolne(); g_s.theme = w.tryb; g_s.lang = w.jezyk; g_s.skin = w.motyw; g_s.color = w.kolor; g_s.own = w.wlasny; }
+static void wspolneDaj() { moduly::Wspolne w; w.tryb = g_s.theme; w.jezyk = g_s.lang; w.motyw = g_s.skin; w.kolor = g_s.color; w.wlasny = g_s.own; moduly::oglos(moduly::MENU, w); }
 static void pickPower(const Ctl& c) {
     HMENU m = CreatePopupMenu(); for (int a : { P_OFF, P_RESTART, P_SLEEP, P_HIB, P_LOCK, P_LOGOFF }) if (a != P_HIB || IsPwrHibernateAllowed()) AppendMenuW(m, g_s.pwr == a ? MF_CHECKED : 0, a, actName(a));
     POINT p = { c.r.left, c.r.bottom }; ClientToScreen(g_set, &p); int r = TrackPopupMenuEx(m, TPM_RETURNCMD | TPM_NONOTIFY, p.x, p.y, g_set, 0); DestroyMenu(m); if (!r || !g_set) return; g_s.pwr = r; saveCfg(); InvalidateRect(g_set, 0, 0);
 }
 static void feedback() { run(ws(L"https://pakersoft.com/feedback/index.html#app=start-menu&version=" VER L"&platform=Windows&lang=") + (g_lang == L_PL ? L"pl" : L"en")); } // tylko nazwa i wersja programu
+static void capDraw(bool force);
 static void press(int i) {
     auto c = g_ctl[i]; auto& o = opts(); if (c.o == O_TAB) { g_tab = c.v; setLayout(); InvalidateRect(g_set, 0, 0); return; }
-    if (c.o == O_LNG) { g_s.lang = c.v; setLang(); saveCfg(); SetWindowTextW(g_set, APPNAME); tray(NIM_MODIFY); InvalidateRect(g_set, 0, 0); return; }
+    if (c.o == O_LNG) { g_s.lang = c.v; setLang(); saveCfg(); wspolneDaj(); SetWindowTextW(g_set, APPNAME); tray(NIM_MODIFY); InvalidateRect(g_set, 0, 0); return; }
     if (c.o == O_PWR) { pickPower(c); return; }
     if (c.o == O_BAR) { moduly::przelacz(moduly::PASEK); InvalidateRect(g_set, 0, 0); return; }
     if (c.o == O_OK) { DestroyWindow(g_set); return; } // zmiany są już zapisane
     if (c.o == O_FEED) { feedback(); return; }
     if (c.o == O_HELP) { run(L"https://pakersoft.com/pomoc/?app=start-menu&lang=" + u16(LCODE[g_lang]) + (g_t.dark ? L"&theme=dark" : L"&theme=light")); return; } // instrukcja programu
     if (c.o == O_AD) { run(L"https://pakersoft.com/?app=" + u16(g_ad.ad.id.empty() ? "paker" : g_ad.ad.id)); return; }
-    if (c.o == O_PLACE) g_s.right ^= 1 << c.v; else if (c.o == O_THEME) g_s.theme = c.v; else if (!o[c.o].v) setAutostart(!autostart()); else { *o[c.o].v = c.v < 0 ? !*o[c.o].v : c.v; if (o[c.o].v == &g_s.size) g_s.zoom = 100; }
+    if (c.o == O_SKIN) { if (g_s.skin != c.v) g_s.own = 1; g_s.skin = c.v; } else if (c.o == O_COL) { g_s.own = c.v == 5; if (c.v < 5) g_s.color = c.v; } else if (c.o == O_PLACE) g_s.right ^= 1 << c.v; else if (c.o == O_THEME) g_s.theme = c.v; else if (!o[c.o].v) setAutostart(!autostart()); else { *o[c.o].v = c.v < 0 ? !*o[c.o].v : c.v; if (o[c.o].v == &g_s.size) g_s.zoom = 100; }
     if (c.o < 100 && o[c.o].v == &g_s.icon) tray(g_s.icon ? NIM_ADD : NIM_DELETE);
     if (c.o < 100 && (o[c.o].v == &g_s.radial || o[c.o].v == &g_s.winMenu)) radialKey();
     if (c.o < 100 && o[c.o].v == &g_s.capsule) capApply();
-    saveCfg(); setTheme(); BOOL d = g_t.dark; DwmSetWindowAttribute(g_set, 20, &d, 4); InvalidateRect(g_set, 0, 0);
+    saveCfg(); wspolneDaj(); setTheme(); setLayout(); if (g_s.capsule) capDraw(true); BOOL d = g_t.dark; DwmSetWindowAttribute(g_set, 20, &d, 4); InvalidateRect(g_set, 0, 0);
 }
 static void fitSet(HWND h, UINT dpi, bool center) { // okno zawsze miesci sie na ekranie, takze przy duzym skalowaniu
     MONITORINFO mi = { sizeof mi }; GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mi); RECT wa = mi.rcWork, e = {}; DWORD st = (DWORD)GetWindowLongW(h, GWL_STYLE); AdjustWindowRectExForDpi(&e, st, 0, 0, dpi); int fw = e.right - e.left, fh = e.bottom - e.top;
@@ -1228,7 +1261,7 @@ static void capDraw(bool force) {
     MONITORINFO mi = { sizeof mi }; bool own = g_s.capX != INT_MIN; POINT at = { own ? g_s.capX : 0, own ? g_s.capY : 0 }; HMONITOR mon = MonitorFromPoint(at, own ? MONITOR_DEFAULTTONEAREST : MONITOR_DEFAULTTOPRIMARY); GetMonitorInfoW(mon, &mi); if (!own) at = { (mi.rcWork.left + mi.rcWork.right) / 2, mi.rcWork.top };
     if (g_ring ? game() : fullScreen(mon)) { ShowWindow(g_cap, SW_HIDE); g_csig.clear(); return; }
     auto v = capSegs(); SYSTEM_POWER_STATUS ps = {}; GetSystemPowerStatus(&ps); bool chg = ps.ACLineStatus == 1, blink = g_ring && GetTickCount() / 500 % 2; ws sig, name; for (auto& s : v) { sig += std::to_wstring(s.kind) + s.text + L"|"; if (!s.text.empty()) name += (name.empty() ? L"" : L", ") + s.text; }
-    sig += std::to_wstring(chg) + std::to_wstring(blink) + std::to_wstring(g_t.dark) + std::to_wstring(g_chov) + std::to_wstring(g_tmLeft != 0); if (!force && sig == g_csig && IsWindowVisible(g_cap)) return; g_csig = sig;
+    sig += std::to_wstring(g_t.accent) + std::to_wstring(g_t.bg) + std::to_wstring(chg) + std::to_wstring(blink) + std::to_wstring(g_t.dark) + std::to_wstring(g_chov) + std::to_wstring(g_tmLeft != 0); if (!force && sig == g_csig && IsWindowVisible(g_cap)) return; g_csig = sig;
     if (MonitorFromWindow(g_cap, MONITOR_DEFAULTTONEAREST) != mon) SetWindowPos(g_cap, 0, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); UINT d = GetDpiForWindow(g_cap); double k = g_ck = (d ? d : 96) / 96.0;
     HDC sc = GetDC(0), dc = CreateCompatibleDC(sc); Font f(g_lang == 13 ? L"Microsoft YaHei UI" : L"Segoe UI Semibold", (REAL)(14 * k), FontStyleRegular, UnitPixel); StringFormat sf(StringFormat::GenericTypographic()); sf.SetLineAlignment(StringAlignmentCenter); sf.SetFormatFlags(sf.GetFormatFlags() | StringFormatFlagsNoWrap | StringFormatFlagsMeasureTrailingSpaces);
     double tot; { Graphics m(sc); m.SetTextRenderingHint(TextRenderingHintAntiAlias); tot = capLay(v, [&](const ws& s) { RectF r; m.MeasureString(s.c_str(), -1, &f, PointF(0, 0), &sf, &r); return r.Width / k + 1; }); } g_cs = v;
@@ -1289,6 +1322,9 @@ static UINT g_tbCreated; static bool g_quiet; // start razem z Windows: ikony ws
 static void tray(DWORD op) { // ikona przy zegarze
     NOTIFYICONDATAW n = { sizeof n }; n.hWnd = g_main; n.uID = 1; n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; n.uCallbackMessage = WM_TRAY; n.hIcon = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED); lstrcpynW(n.szTip, APPNAME, 128); Shell_NotifyIconW(op, &n); }
 static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == moduly::komunikat() && m) { // zmiana w ustawieniach paska
+        wspolneWez(); setLang(); setTheme(); saveCfg(); if (g_set) { SetWindowTextW(g_set, APPNAME); setLayout(); BOOL d = g_t.dark; DwmSetWindowAttribute(g_set, 20, &d, 4); InvalidateRect(g_set, 0, 0); }
+        if (IsWindowVisible(g_menu)) InvalidateRect(g_menu, 0, 0); if (g_s.icon) tray(NIM_MODIFY); if (g_s.capsule) capDraw(true); return 0; }
     if (m == g_tbCreated && m) { if (g_s.icon) tray(NIM_ADD); for (auto& x : g_wins) if (x.hidden) winTray(NIM_ADD, x); SetEvent(g_bev); return 0; }
     switch (m) {
     case WM_WINMENU: winMenu((HWND)w); return 0; case WM_ENDSESSION: if (w) winRestoreAll(); return 0;
@@ -1328,10 +1364,14 @@ static int selftest(const ws& out) {
     { auto c = scan(); int n = 0; for (auto& a : c->apps) n += !a.store && !a.aid.empty(); t(("identyfikatory programow: " + std::to_string(n)).c_str(), n > 5); g_cat = c; g_s.since = 1; App a; a.key = L"x"; a.born = nowFt() - 1000; bool q = fresh(a); a.use = 1; t("nowy program", q && !fresh(a)); g_s.since = 0; bool ok = true; for (auto& d : c->root.sub) ok = ok && findNode(c->root, d->key) == d.get(); t("folder po kluczu", ok && !c->root.sub.empty() && !findNode(c->root, L"brak")); }
     { // okno ustawien: nic na siebie nie nachodzi i wszystkie napisy mieszcza sie w 14 jezykach
         bool apart = true, inside = true, fits = true; std::string wide; int old = g_lang; double k = g_k; g_sk = g_k = 1; HDC dc = GetDC(0); HFONT f = mkFont(14, 400), sb = mkFont(14, 600), sm = mkFont(12, 400);
-        for (g_tab = 0; g_tab < 2; g_tab++) { setLayout(); for (size_t i = 0; i < g_ctl.size(); i++) { RECT r = g_ctl[i].r, x; if (r.left < 0 || r.top < 0 || r.right > SW_ || r.bottom > SH_ || r.right <= r.left) inside = false; for (size_t j = i + 1; j < g_ctl.size(); j++) if (IntersectRect(&x, &r, &g_ctl[j].r)) apart = false; } }
+        int os = g_s.skin; g_s.skin = 1; for (g_tab = 0; g_tab < 3; g_tab++) { setLayout(); for (size_t i = 0; i < g_ctl.size(); i++) { RECT r = g_ctl[i].r, x; if (r.left < 0 || r.top < 0 || r.right > SW_ || r.bottom > SH_ || r.right <= r.left) inside = false; for (size_t j = i + 1; j < g_ctl.size(); j++) if (IntersectRect(&x, &r, &g_ctl[j].r)) apart = false; } } g_s.skin = os;
         auto w = [&](const ws& q, HFONT h, int m) { if (textW(dc, q, h) > m) { fits = false; wide += " [" + std::string(LCODE[g_lang]) + "] " + u8(q); } };
-        for (g_lang = 0; g_lang < NLANG; g_lang++) { w(T(L"Ustawienia programu", L"Program settings"), sb, 218); w(T(L"Ustawienia", L"Settings"), sb, 218); w(T(L"Język systemu", L"System language"), sb, 198); for (auto& c : opts()[O_THEMEROW].ch) w(T(c.first, c.second), sb, 162 - 30); for (int i = 0; i < (int)opts().size(); i++) if (i != O_THEMEROW) { auto& o = opts()[i]; w(T(o.pl, o.en), i < NCH ? f : sm, i < NCH ? 502 - (int)o.ch.size() * 112 - 6 : 186); } }
+        for (g_lang = 0; g_lang < NLANG; g_lang++) { w(T(L"Ustawienia programu", L"Program settings"), sm, 171); w(T(L"Ustawienia", L"Settings"), sm, 171); w(T(L"Wygląd", L"Appearance"), sm, 171); for (int i = 0; i < NSKIN; i++) w(skinName(i), sm, 150); w(T(L"Język systemu", L"System language"), sb, 198); for (auto& c : opts()[O_THEMEROW].ch) w(T(c.first, c.second), sb, 162 - 30); for (int i = 0; i < (int)opts().size(); i++) if (i != O_THEMEROW) { auto& o = opts()[i]; w(T(o.pl, o.en), i < NCH ? f : sm, i < NCH ? 502 - (int)o.ch.size() * 112 - 6 : 186); } }
         g_lang = old; for (HFONT h : { f, sb, sm }) DeleteObject(h); ReleaseDC(0, dc); g_k = k; g_tab = 0; t("ustawienia: przyciski osobno", apart); t("ustawienia: wszystko w oknie", inside); t(("ustawienia: napisy sie mieszcza" + wide).c_str(), fits); t("ustawienia: flagi", FindResourceW(g_inst, MAKEINTRESOURCEW(2), RT_RCDATA) != 0); }
+    { // motywy: napisy czytelne w kazdym motywie, trybie i kolorze
+        auto lum = [](COLORREF c) { auto f = [](double v) { v /= 255; return v <= .04045 ? v / 12.92 : pow((v + .055) / 1.055, 2.4); }; return .2126 * f(GetRValue(c)) + .7152 * f(GetGValue(c)) + .0722 * f(GetBValue(c)); }; auto con = [&](COLORREF a, COLORREF b) { double x = lum(a), y = lum(b); return (max(x, y) + .05) / (min(x, y) + .05); };
+        int a = g_s.skin, b = g_s.color, c = g_s.own, d = g_s.theme; std::string w; for (int s = 1; s < NSKIN; s++) for (int m = 1; m < 3; m++) for (int k = 0; k < 6; k++) { g_s.skin = s; g_s.theme = m; g_s.own = k == 5; g_s.color = k % 5; setTheme(); if (con(g_t.text, g_t.hover) < 7 || con(g_t.dim, g_t.hover) < 4.5 || con(newText(), g_t.hover) < 4.5 || con(accText(), mix(g_t.bg, g_t.accent, m == 2 ? .28 : .12)) < 4.5 || con(onAccent(g_t.accent), g_t.accent) < 4.4) w += " " + std::to_string(s) + "/" + std::to_string(m) + "/" + std::to_string(k); }
+        g_s.skin = a; g_s.color = b; g_s.own = c; g_s.theme = d; setTheme(); t(("motywy: czytelne napisy" + w).c_str(), w.empty()); }
     { // menu kolowe: kierunek myszy wybiera pozycje, a lista nie ma powtorek
         double c = RAD_SIZE / 2.0; bool ok = radialAt((int)c, (int)c, 8, 1) == -1; for (int n : { 3, 8 }) for (int i = 0; i < n; i++) { double a = 6.283185307179586 * i / n; if (radialAt((int)(c + sin(a) * 150 + .5), (int)(c - cos(a) * 150 + .5), n, 1) != i) ok = false; } t("menu kolowe: kierunki", ok && radialAt(1, 1, 0, 1) == -1);
         auto keep = g_s.pins; g_s.pins = { L"file:C:\\Windows\\win.ini", L"dir:\\brak", L"file:C:\\Windows\\win.ini" }; auto v = radialItems(); std::set<ws> u; for (auto& x : v) u.insert(x.text); g_s.pins = keep; t(("menu kolowe: pozycje " + std::to_string(v.size())).c_str(), v.size() == RAD_N && u.size() == v.size() && v[0].text == L"win.ini"); }
@@ -1364,7 +1404,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
         if (ex) return 0;
         DWORD wr = WaitForSingleObject(mx, 8000); if (wr != WAIT_OBJECT_0 && wr != WAIT_ABANDONED) return 0; } // poprzednia kopia wlasnie sie zamyka
     if (ex) return 0;
-    CoInitializeEx(0, COINIT_APARTMENTTHREADED); Gdiplus::GdiplusStartupInput gi; ULONG_PTR gt; Gdiplus::GdiplusStartup(&gt, &gi, 0); INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_STANDARD_CLASSES }; InitCommonControlsEx(&ic); loadCfg(); if (force) g_s.lang = force; setLang(); bool first = g_s.first; if (!g_s.autoSet) { setAutostart(true); g_s.autoSet = 1; if (!first) saveCfg(); } else if (autostart()) setAutostart(true); /* domyślnie razem z Windows; później decyduje użytkownik, a ścieżka jest odświeżana */ setScale(GetDpiForSystem()); setTheme();
+    CoInitializeEx(0, COINIT_APARTMENTTHREADED); Gdiplus::GdiplusStartupInput gi; ULONG_PTR gt; Gdiplus::GdiplusStartup(&gt, &gi, 0); INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_STANDARD_CLASSES }; InitCommonControlsEx(&ic); loadCfg(); wspolneWez(); if (force) { g_s.lang = force; wspolneDaj(); } setLang(); bool first = g_s.first; if (!g_s.autoSet) { setAutostart(true); g_s.autoSet = 1; if (!first) saveCfg(); } else if (autostart()) setAutostart(true); /* domyślnie razem z Windows; później decyduje użytkownik, a ścieżka jest odświeżana */ setScale(GetDpiForSystem()); setTheme();
     WNDCLASSEXW c = { sizeof c }; c.hInstance = hi; c.hCursor = LoadCursor(0, IDC_ARROW); c.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); c.lpfnWndProc = mainProc; c.lpszClassName = L"PakerMenuMain"; RegisterClassExW(&c); c.lpfnWndProc = setProc; c.lpszClassName = L"PakerMenuSet"; RegisterClassExW(&c); c.lpfnWndProc = menuProc; c.lpszClassName = L"PakerMenuWnd"; c.style = CS_DROPSHADOW; RegisterClassExW(&c); c.lpfnWndProc = radProc; c.lpszClassName = L"PakerMenuRad"; c.style = 0; RegisterClassExW(&c); c.lpfnWndProc = capProc; c.lpszClassName = L"PakerMenuCap"; RegisterClassExW(&c);
     g_tbCreated = RegisterWindowMessageW(L"TaskbarCreated"); g_bev = CreateEventW(0, 0, 0, 0);
     g_main = CreateWindowExW(WS_EX_TOOLWINDOW, L"PakerMenuMain", APPNAME, WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); g_menu = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, L"PakerMenuWnd", APPNAME, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 10, 10, 0, 0, hi, 0);

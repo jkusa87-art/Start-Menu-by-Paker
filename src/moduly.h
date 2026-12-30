@@ -5,6 +5,8 @@
 #pragma once
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <cstdlib>
 #include <string>
 namespace moduly {
 enum { MENU = 1, PASEK = 2 };
@@ -43,4 +45,29 @@ inline void przelacz(int inny) { // przycisk w ustawieniach drugiego programu
     int w = wybor() ^ inny; if (!w) return;
     zapisz(w); autostart(inny, (w & inny) != 0); uruchom(inny, w & inny ? L"/background" : L"/exit");
 }
+
+// ---------- wspolne ustawienia obu programow: tryb, jezyk, motyw, kolor ----------
+struct Wspolne { int tryb = 0, jezyk = 0, motyw = 0, kolor = 0, wlasny = 1; // wlasny: kolor z motywu zamiast wybranego
+    bool operator!=(const Wspolne& o) const { return tryb != o.tryb || jezyk != o.jezyk || motyw != o.motyw || kolor != o.kolor || wlasny != o.wlasny; } };
+inline UINT komunikat() { static UINT m = RegisterWindowMessageW(L"PakerWspolneUstawienia"); return m; }
+inline int zakres(int v, int hi) { return v < 0 ? 0 : v > hi ? hi : v; }
+inline Wspolne popraw(Wspolne w) { w.tryb = zakres(w.tryb, 2); w.jezyk = zakres(w.jezyk, 14); w.motyw = zakres(w.motyw, 5); w.kolor = zakres(w.kolor, 4); w.wlasny = w.wlasny != 0; return w; }
+inline void zapiszWspolne(const Wspolne& w) {
+    auto z = [](const wchar_t* n, int v) { DWORD d = (DWORD)v; RegSetKeyValueW(HKEY_CURRENT_USER, KLUCZ, n, REG_DWORD, &d, sizeof d); };
+    z(L"Tryb", w.tryb); z(L"Jezyk", w.jezyk); z(L"Motyw", w.motyw); z(L"Kolor", w.kolor); z(L"Wlasny", w.wlasny); z(L"Wspolne", 1);
+}
+inline bool zPliku(const wchar_t* folder, Wspolne& w) { // dotychczasowe ustawienia jednego z programow
+    wchar_t p[MAX_PATH] = L""; if (FAILED(SHGetFolderPathW(0, CSIDL_APPDATA, 0, 0, p))) return false;
+    HANDLE h = CreateFileW((std::wstring(p) + L"\\Paker\\" + folder + L"\\settings.txt").c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (h == INVALID_HANDLE_VALUE) return false;
+    DWORD n = GetFileSize(h, 0), g = 0; std::string d; if (n && n < 4000000) { d.resize(n); if (!ReadFile(h, &d[0], n, &g, 0)) g = 0; d.resize(g); } CloseHandle(h); if (d.empty()) return false; d = "\n" + d;
+    auto f = [&](const char* k, int& v) { size_t i = d.find("\n" + std::string(k) + "="); if (i != std::string::npos) v = atoi(d.c_str() + i + strlen(k) + 2); };
+    f("theme", w.tryb); f("lang", w.jezyk); f("skin", w.motyw); f("color", w.kolor); f("own", w.wlasny); return true;
+}
+inline Wspolne wspolne() {
+    Wspolne w; if (liczba(HKEY_CURRENT_USER, L"Wspolne")) { w.tryb = (int)liczba(HKEY_CURRENT_USER, L"Tryb"); w.jezyk = (int)liczba(HKEY_CURRENT_USER, L"Jezyk"); w.motyw = (int)liczba(HKEY_CURRENT_USER, L"Motyw"); w.kolor = (int)liczba(HKEY_CURRENT_USER, L"Kolor"); w.wlasny = (int)liczba(HKEY_CURRENT_USER, L"Wlasny"); return popraw(w); }
+    // pierwszy raz: laczymy ustawienia obu programow; samo menu bylo niebieskie i takie zostaje
+    Wspolne m; bool jm = zPliku(L"MenuStart", m), jp = zPliku(L"Taskbar", w); if (!w.tryb) w.tryb = m.tryb; if (!w.jezyk) w.jezyk = m.jezyk; if (!jp && jm) w.kolor = 1;
+    w = popraw(w); zapiszWspolne(w); return w;
+}
+inline void oglos(int ja, const Wspolne& w) { if (w != wspolne()) { zapiszWspolne(w); if (HWND o = okno(ja ^ 3)) PostMessageW(o, komunikat(), 0, 0); } }
 }
