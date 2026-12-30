@@ -428,8 +428,9 @@ static void clFocus() { // po skrocie Windows czesto zostawia klawiature w poprz
     SwitchToThisWindow(h, TRUE); if (GetForegroundWindow() == h || g_clFoc > 20 || !f || IsHungAppWindow(f)) return;
     DWORD a = GetCurrentThreadId(), b = GetWindowThreadProcessId(f, 0); if (b && b != a && AttachThreadInput(a, b, TRUE)) { SetForegroundWindow(h); AttachThreadInput(a, b, FALSE); }
 }
+static void clBack() { HWND t = g_clTo; panelClose(); if (clTarget(t)) SetForegroundWindow(t); } // Esc i drugie Win+V: klawiatura wraca do okna, w ktorym ktos pisal
 static void clOpen() { // okno, do ktorego potem wklejamy: to na wierzchu, a gdy wchodzimy z naszego menu, ostatnio uzywane
-    if (g_panel == P_CLIP) { panelClose(); return; }
+    if (g_panel == P_CLIP) { clBack(); return; }
     HWND f = GetForegroundWindow(); g_clTo = clTarget(f) ? f : clTarget(g_lastFg) ? g_lastFg : 0; g_clTop = 0; g_clSel = (int)clPins(); clShow();
     panelOpen(P_CLIP, anchorOf(B_QUICK)); if (g_panel == P_CLIP) { g_clFoc = 25; SetTimer(g_main, 8, 30, 0); clFocus(); }
 }
@@ -487,7 +488,7 @@ static LRESULT CALLBACK panProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_CHAR: if (g_city) { if (w == VK_BACK) { if (!g_buf.empty()) g_buf.pop_back(); } else if (w >= 32 && g_buf.size() < 60) g_buf += (wchar_t)w; panelDraw(); } return 0;
     case WM_KEYDOWN: {
         if (g_city) { if (w == VK_RETURN) cityDone(); else if (w == VK_ESCAPE) { g_city = false; panelDraw(); } return 0; }
-        int n = (int)g_z.size(); if (w == VK_ESCAPE) { panelClose(); return 0; } if (g_panel == P_CLIP && clKey(w)) { panelDraw(); return 0; } if (!n) return 0; bool sl = g_zfoc >= 0 && g_zfoc < n && (g_z[g_zfoc].act == A_VOL || g_z[g_zfoc].act == A_BRI);
+        int n = (int)g_z.size(); if (w == VK_ESCAPE) { if (g_panel == P_CLIP) clBack(); else panelClose(); return 0; } if (g_panel == P_CLIP && clKey(w)) { panelDraw(); return 0; } if (!n) return 0; bool sl = g_zfoc >= 0 && g_zfoc < n && (g_z[g_zfoc].act == A_VOL || g_z[g_zfoc].act == A_BRI);
         if (sl && (w == VK_LEFT || w == VK_RIGHT)) { int d = w == VK_LEFT ? -5 : 5; if (g_z[g_zfoc].act == A_VOL) g_volAdd += d; else { int v = max(0, min(100, g_bri + d)); g_bri = v; g_briSet = v; } SetEvent(g_sysEv); panelDraw(); return 0; }
         if (w == VK_TAB) { bool b = GetKeyState(VK_SHIFT) < 0; g_zfoc = g_zfoc < 0 ? (b ? n - 1 : 0) : (g_zfoc + (b ? n - 1 : 1)) % n; g_keys = true; panelDraw(); }
         else if (w >= VK_LEFT && w <= VK_DOWN) { if (g_zfoc < 0) g_zfoc = 0; else { Zone a = g_z[g_zfoc]; double ax = a.x + a.w / 2, ay = a.y + a.h / 2, best = 1e9; int bi = -1; for (int i = 0; i < n; i++) { double dx = g_z[i].x + g_z[i].w / 2 - ax, dy = g_z[i].y + g_z[i].h / 2 - ay, f = w == VK_LEFT ? -dx : w == VK_RIGHT ? dx : w == VK_UP ? -dy : dy, s = fabs(w == VK_LEFT || w == VK_RIGHT ? dy : dx); if (f > 4 && f + 2.2 * s < best) { best = f + 2.2 * s; bi = i; } } if (bi >= 0) g_zfoc = bi; } g_keys = true; panelDraw(); }
