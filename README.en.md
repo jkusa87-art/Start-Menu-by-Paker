@@ -16,7 +16,7 @@
 
 **A more convenient Start menu and a better-looking taskbar.**
 
-A classic Start menu and a better-looking taskbar in one program. Install both or just one. Offline search, six shared themes, music, weather, calendar and window previews. 14 languages. Test version. It runs as a separate program and does not change system files. When you close it, the regular Windows taskbar returns at once, even after a crash. The “Lightweight” style is for slower computers. It replaces the taskbar on the main screen; other screens keep the Windows taskbar. Shift + the Windows key opens the regular menu, which returns as soon as you exit.
+A classic Start menu and a better-looking taskbar in one program. Install both or just one. Offline search, six shared themes, music, weather, calendar and window previews. 14 languages. Test version. It runs as a separate program and does not change system files. When you close it, the regular Windows taskbar returns at once, even after a crash. The “Lightweight” style is for slower computers. It replaces the taskbar on every monitor or only on the main one. Shift + the Windows key opens the regular menu, which returns as soon as you exit.
 
 ## 📥 Download
 
