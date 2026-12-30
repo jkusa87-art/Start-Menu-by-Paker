@@ -32,7 +32,7 @@ jobs:
       - name: Podgląd zrzutów rozmiaru w dzienniku
         if: always() && startsWith(github.ref, 'refs/heads/test-')
         shell: pwsh
-        run: Get-ChildItem win/33*.png | ForEach-Object { $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); for ($k = 0; $k -lt $b.Length; $k += 8000) { Write-Host "IMG $($_.BaseName) $($b.Substring($k, [Math]::Min(8000, $b.Length - $k)))" } }
+        run: Get-ChildItem win/27*.png, win/28*.png, win/29*.png, win/3*.png | ForEach-Object { $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); for ($k = 0; $k -lt $b.Length; $k += 8000) { Write-Host "IMG $($_.BaseName) $($b.Substring($k, [Math]::Min(8000, $b.Length - $k)))" } }
   menedzer: # opublikowane wydanie w opublikowanym Menedżerze; nie blokuje budowania
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/test-')
     runs-on: windows-latest
