@@ -82,9 +82,9 @@ $o = 0; [U]::GetWindowThreadProcessId((Bar), [ref]$o) | Out-Null; Stop-Process -
 Start-Process $menu; Check 'skrot z menu Start uruchamia tez pasek' (Wait 15 { BarOn }); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
 
 # 3. wybor w ustawieniach
-function Set { $h = [U]::FindWindow('PakerMenuSet', $n0); $q = [U]::Rect($h); $s = [math]::Min(1, ($q[2] - $q[0] - 16) / 550); [U]::Click([int]($q[0] + 8 + 147 * $s), [int]($q[3] - 8 - 164 * $s)) }
-Start-Process $menu '/settings'; Start-Sleep 3; Shot '03-ustawienia-menu'; Set; Check 'ustawienia menu: pasek wylaczony' (Wait 12 { -not (PasekOn) }); Start-Sleep 1; Check 'ustawienia menu: wraca pasek Windows' (RealOn); Check 'ustawienia menu: zapis' ((Wyb) -eq 1 -and -not (Auto 'PakerTaskbar')); Shot '04-pasek-wylaczony'
-Set; Check 'ustawienia menu: pasek wlaczony' (Wait 15 { BarOn }); Start-Sleep 2; Check 'ustawienia menu: zapis obu' ((Wyb) -eq 3 -and (Auto 'PakerTaskbar') -like "*$exe*"); Start-Process $menu '/exit' -Wait; Start-Sleep 1; Start-Process $menu '/background'; Start-Sleep 5
+function KlikPasek { $h = [U]::FindWindow('PakerMenuSet', $n0); $q = [U]::Rect($h); $s = [math]::Min(1, ($q[2] - $q[0] - 16) / 550); [U]::Click([int]($q[0] + 8 + 147 * $s), [int]($q[3] - 8 - 164 * $s)) }
+Start-Process $menu '/settings'; Start-Sleep 3; Shot '03-ustawienia-menu'; KlikPasek; Check 'ustawienia menu: pasek wylaczony' (Wait 12 { -not (PasekOn) }); Start-Sleep 1; Check 'ustawienia menu: wraca pasek Windows' (RealOn); Check 'ustawienia menu: zapis' ((Wyb) -eq 1 -and -not (Auto 'PakerTaskbar')); Shot '04-pasek-wylaczony'
+KlikPasek; Check 'ustawienia menu: pasek wlaczony' (Wait 15 { BarOn }); Start-Sleep 2; Check 'ustawienia menu: zapis obu' ((Wyb) -eq 3 -and (Auto 'PakerTaskbar') -like "*$exe*"); Start-Process $menu '/exit' -Wait; Start-Sleep 1; Start-Process $menu '/background'; Start-Sleep 5
 function At($x, $y) { $z = [U]::Rect([U]::FindWindow('PakerTaskbarPanel', $n0)); $s = ($z[2] - $z[0]) / 560; [U]::Click([int]($z[0] + $x * $s), [int]($z[1] + $y * $s)) }
 Start-Process $exe '/settings'; Start-Sleep 3; At 412 97; Start-Sleep 1; Shot '05-ustawienia-paska'; At 147 565; Check 'ustawienia paska: menu wylaczone' (Wait 10 { -not (MenuOn) }); Start-Sleep 1; Shot '06-menu-wylaczone'; Check 'ustawienia paska: zapis' ((Wyb) -eq 2 -and -not (Auto 'PakerMenuStart'))
 Start-Process $Setup '/S' -Wait; Check 'aktualizacja szanuje wybor z ustawien' ((Wait 15 { BarOn }) -and -not (MenuOn) -and (Wyb) -eq 2); Start-Sleep 2
