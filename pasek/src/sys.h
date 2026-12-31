@@ -359,7 +359,7 @@ static void startGuard() {
 
 // ---------- ikony przy zegarze ----------
 // Programy zglaszaja ikony oknu klasy Shell_TrayWnd. Nasze ukryte okno o tej nazwie najpierw oddaje wszystko paskowi Windows, a potem zapamietuje ikone.
-struct TIcon { HWND h; UINT id, cb = 0, ver = 0; GUID guid = {}; bool hasGuid = false, hidden = false, ours = false, known = false; int mono = 0; Bitmap* bmp = 0; ws tip; RECT at = {}; }; // known: widzielismy zgloszenie ikony albo jej wersje, wiec wiadomo, jakich zawiadomien oczekuje program
+struct TIcon { HWND h; UINT id, cb = 0, ver = 0; GUID guid = {}; bool hasGuid = false, hidden = false, ours = false, known = false, verOk = false; ULONGLONG since = 0; int mono = 0; Bitmap* bmp = 0; ws tip; RECT at = {}; }; // known: widzielismy zgloszenie ikony albo jej wersje, wiec wiadomo, jakich zawiadomien oczekuje program
 static bool g_hostLog; static std::vector<TIcon> g_tray; static bool g_trayDirty;
 #pragma pack(push, 1)
 struct NID32 { DWORD cb, hWnd, uID, uFlags, uCb, hIcon; wchar_t tip[128]; DWORD state, mask; wchar_t info[256]; DWORD ver; wchar_t title[64]; DWORD infoFlags; GUID guid; DWORD balloon; };
@@ -376,9 +376,9 @@ static bool trayApply(const TrayMsg& m, size_t len) { // len: tyle bajtow przysz
     const size_t base = FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, tip); if (len < base || m.sig != 0x34753423) return false; const NID32& n = m.n; HWND h = h32(n.hWnd); bool hg = (n.uFlags & NIF_GUID) && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, balloon);
     TIcon* t = findIcon(h, n.uID, hg ? &n.guid : 0); bool added = false;
     if (m.msg == NIM_DELETE) { if (t) { delete t->bmp; g_tray.erase(g_tray.begin() + (t - g_tray.data())); g_trayDirty = true; } return false; }
-    if (m.msg == NIM_SETVERSION) { if (t && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, title)) { t->ver = n.ver; t->known = true; } return false; }
+    if (m.msg == NIM_SETVERSION) { if (t && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, title)) { t->ver = n.ver; t->known = t->verOk = true; } return false; }
     if (m.msg != NIM_ADD && m.msg != NIM_MODIFY) return false;
-    if (!t) { if (!IsWindow(h)) return false; TIcon x; x.h = h; x.id = n.uID; x.hasGuid = hg; if (hg) x.guid = n.guid; g_tray.push_back(x); t = &g_tray.back(); }
+    if (!t) { if (!IsWindow(h)) return false; TIcon x; x.h = h; x.id = n.uID; x.since = GetTickCount64(); x.hasGuid = hg; if (hg) x.guid = n.guid; g_tray.push_back(x); t = &g_tray.back(); }
     if (m.msg == NIM_ADD) added = t->known = true; // takze ponowne zgloszenie: Eksplorator juz zna te ikone i odmawia, a program po odmowie nie podalby wersji i menu by nie dzialalo
     if (hg && !t->hasGuid) { t->hasGuid = true; t->guid = n.guid; }
     t->h = h; if (n.uFlags & NIF_MESSAGE) t->cb = n.uCb;
@@ -387,6 +387,12 @@ static bool trayApply(const TrayMsg& m, size_t len) { // len: tyle bajtow przysz
     if ((n.uFlags & NIF_STATE) && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, info) && (n.mask & NIS_HIDDEN)) t->hidden = (n.state & NIS_HIDDEN) != 0;
     t->ours = ownTwin(*t); if (g_hostLog) { wchar_t gs[50] = L"-", c[60] = L""; if (t->hasGuid) StringFromGUID2(t->guid, gs, 50); GetClassNameW(t->h, c, 60); std::string o; readFile(dataDir() + L"\\zgloszenia.txt", o); o += "ikona " + u8(c) + " " + u8(gs) + " " + u8(t->tip.substr(0, 40)) + (t->ours ? " (wlasna)" : "") + "\n"; writeFile(dataDir() + L"\\zgloszenia.txt", o); } g_trayDirty = true; return added;
 }
+// W chwili startu wersja ikony potrafi trafic do ukrytego paska Windows zamiast do nas, a bez niej program nie otworzy menu. Taki program prosimy (najwyzej dwa razy) o ponowne zgloszenie, tak jak po restarcie Eksploratora.
+static std::map<std::pair<HWND, UINT>, int> g_asked;
+static std::vector<DWORD> trayUnsure(ULONGLONG now) { std::vector<DWORD> v; for (auto& t : g_tray) if (!t.verOk && !t.ours && now - t.since > 3000) { int& n = g_asked[{ t.h, t.id }]; if (n >= 2) continue; n++; t.since = now; DWORD p = 0; GetWindowThreadProcessId(t.h, &p); if (p && std::find(v.begin(), v.end(), p) == v.end()) v.push_back(p); } return v; }
+struct AskEnum { const std::vector<DWORD>* pids; UINT msg; };
+static BOOL CALLBACK askWin(HWND h, LPARAM l) { auto& a = *(AskEnum*)l; DWORD p = 0; GetWindowThreadProcessId(h, &p); if (std::find(a.pids->begin(), a.pids->end(), p) != a.pids->end()) SendNotifyMessageW(h, a.msg, 0, 0); return TRUE; }
+static void trayAsk(UINT msg) { auto v = trayUnsure(GetTickCount64()); if (v.empty()) return; AskEnum a{ &v, msg }; EnumWindows(askWin, (LPARAM)&a); for (auto i = g_asked.begin(); i != g_asked.end();) if (!IsWindow(i->first.first)) i = g_asked.erase(i); else ++i; }
 static void trayPrune() { for (size_t i = 0; i < g_tray.size();) if (!IsWindow(g_tray[i].h)) { delete g_tray[i].bmp; g_tray.erase(g_tray.begin() + i); g_trayDirty = true; } else i++; }
 static void trayClick(const TIcon& t, UINT down, UINT up, POINT p) {
     AllowSetForegroundWindow(ASFW_ANY); /* menu moze pokazywac inny proces tego samego programu */ auto post = [&](UINT e, bool v4) { if (v4) PostMessageW(t.h, t.cb, MAKEWPARAM(p.x, p.y), MAKELPARAM(e, t.id)); else PostMessageW(t.h, t.cb, t.id, e); }; auto send = [&](UINT e) { post(e, t.ver >= 4); };
