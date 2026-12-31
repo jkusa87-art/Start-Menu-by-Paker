@@ -111,6 +111,7 @@ Shift + the Windows key or Shift + clicking Start opens the regular system menu.
 - hardware status: processor, memory, disk and its health, battery and its condition
 - window previews on Alt+Tab: live pictures of recent windows, chosen with keys or the mouse, closed with the cross or Delete
 - a bar on every display (can be turned off); panels open where you click
+- windows in the bar’s color (Windows 11, turn it on in the settings): the active window’s border, title bars and the Windows accent color follow the theme
 - clipboard history on Win+V (turn it on in the settings): recently copied texts and images, pasted with keys or the mouse, with pinning for the ones you need often
 - pinned programs you can reorder with the mouse, window list, icons of background programs
 
@@ -118,6 +119,7 @@ Shift + the Windows key or Shift + clicking Start opens the regular system menu.
 
 - Program icons next to the clock and the character are only on the main display. When you turn off the bar on all displays, the others keep the Windows taskbar.
 - Window previews on Alt+Tab can be switched off in the settings. In full-screen games and videos, and when a program run as administrator is in front, the regular Windows Alt+Tab works. Minimized windows are shown as a large icon.
+- Windows in the bar’s color: the shade is light or dark depending on the Windows app mode. Programs that draw the top of their window themselves (File Explorer with tabs, Settings, browsers) only get the border and the accent color. When you turn this off, close the program or it crashes, your own Windows colors return; a program that had set its own title bar color gets it back when its window is reopened.
 - Clipboard history is off by default. It keeps up to 30 items in memory and is gone when the program closes; only pinned items are on disk, encrypted. It does not remember copied files, and it skips text that a password manager marks as confidential. When a program run as administrator or a full-screen game is in front, Win+V opens the Windows clipboard history.
 - Icons of programs run as administrator may not respond to clicks.
 - There is no processor temperature, because Windows does not provide it without a driver. Disk temperature and wear are shown for NVMe drives.

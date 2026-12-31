@@ -25,6 +25,8 @@ jobs:
           - { test: pasek, os: windows-2025, skrypt: pasek.ps1 }
           - { test: pasek, os: windows-2022, skrypt: pasek.ps1 }
           - { test: razem, os: windows-2025, skrypt: razem.ps1 }
+          - { test: kolory, os: windows-11-arm, skrypt: kolory.ps1 }
+          - { test: kolory, os: windows-2025, skrypt: kolory.ps1 }
     name: ${{ matrix.test }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
