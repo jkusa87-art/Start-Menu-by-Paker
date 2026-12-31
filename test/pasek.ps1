@@ -5,6 +5,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
 using System; using System.Runtime.InteropServices; using System.Text;
 public static class U {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
@@ -111,6 +112,14 @@ Dn 0x12; Tap 9; Start-Sleep 1; $k = @(Cards | Where-Object H -eq $f1)[0]; [U]::C
 $i = Item 2 'charmap'; Dn 0x12; Tap 9; Start-Sleep 1; $n1 = @(Cards).Count; $del = @(Cards | Where-Object Sel)[0].H; Tap 0x2E; Start-Sleep 2; Check 'alt+tab: Delete zamyka okno' (@(Cards).Count -eq $n1 - 1 -and -not (@(Cards | ForEach-Object H) -contains $del)); Shot '16p-alttab-zamkniete'; Tap 0x1B; Up 0x12; Start-Sleep 1
 $h = [U]::GetForegroundWindow(); $i = Item 2 'charmap'; if ($i) { [U]::Click($i.X, $i.Y); Start-Sleep 1; if (-not [U]::IsIconic($h)) { [U]::Click($i.X, $i.Y); Start-Sleep 1 } }; Dn 0x12; Tap 9; Start-Sleep 1; Shot '16q-alttab-zwiniete'; Check 'alt+tab: zwiniete okno jako ikona' (@(Cards | Where-Object Kind -eq 'ikona').Count -ge 1); $k = @(Cards | Where-Object Kind -eq 'ikona')[0]; if ($k) { [U]::Click($k.X, $k.Y) }; Check 'alt+tab: zwiniete okno wraca' (Wait 4 { $k -and -not [U]::IsIconic($k.H) -and [U]::GetForegroundWindow() -eq $k.H }); Up 0x12
 Quit; $x = [IO.File]::ReadAllText($data); Check 'alt+tab: domyslnie wlaczone' ($x -match '(?m)^alttab=1'); Zapisz (($x -replace '(?m)^alttab=\d+', 'alttab=0')); Run; Dn 0x12; Tap 9; Start-Sleep 1; Shot '16r-alttab-windows'; Check 'alt+tab: po wylaczeniu nasze okno sie nie pokazuje' (-not (SwOn)); Tap 0x1B; Up 0x12; Quit; Zapisz ($x); Run; Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
+# Menedzer plikow by Paker pod ikona folderu i Win+E: udajemy zainstalowany program kopia tablicy znakow
+function WinE { Dn 0x5B; Tap 0x45; Up 0x5B; Start-Sleep 2 }
+function Pliki { @(Get-Process 'File Manager by Paker' -ErrorAction SilentlyContinue).Count }
+function Foldery { $n = 0; $q = [IntPtr]::Zero; while (($q = [U]::FindWindowEx([IntPtr]::Zero, $q, 'CabinetWClass', $n0)) -ne [IntPtr]::Zero) { if ([U]::IsWindowVisible($q)) { $n++ } }; $n }
+$pk = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerFileManager'; $pd = "$env:TEMP\pliki"; New-Item -ItemType Directory -Force $pd | Out-Null; Copy-Item "$env:windir\System32\charmap.exe" "$pd\File Manager by Paker.exe"; if (Test-Path "$env:windir\System32\en-US\charmap.exe.mui") { New-Item -ItemType Directory -Force "$pd\en-US" | Out-Null; Copy-Item "$env:windir\System32\en-US\charmap.exe.mui" "$pd\en-US\File Manager by Paker.exe.mui" }; New-Item $pk -Force | Out-Null; Set-ItemProperty $pk InstallLocation $pd
+Quit; $x = [IO.File]::ReadAllText($data); Check 'pliki: domyslnie wylaczone' ($x -match '(?m)^pliki=0'); Zapisz (($x -replace '(?m)^pliki=\d+', 'pliki=1')); Run; WinE; Check 'pliki: Win+E otwiera Menedzer plikow' (Wait 6 { (Pliki) -eq 1 }); Check 'pliki: menu Start sie nie otwiera' ([U]::Front() -notlike '*CoreWindow*'); Check 'pliki: Eksplorator sie nie otwiera' ((Foldery) -eq 0); Get-Process 'File Manager by Paker' -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
+$i = Item 2 'explorer'; [U]::Click($i.X, $i.Y); Check 'pliki: ikona folderu otwiera Menedzer plikow' ((Wait 6 { (Pliki) -eq 1 }) -and (Foldery) -eq 0); Get-Process 'File Manager by Paker' -ErrorAction SilentlyContinue | Stop-Process; Start-Process $exe '/settings'; Start-Sleep 3; Shot '16w-pliki-ustawienia'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+Remove-Item $pk -Recurse; Quit; Run; WinE; Check 'pliki: po odinstalowaniu Win+E otwiera Eksplorator' ((Wait 8 { (Foldery) -ge 1 }) -and (Pliki) -eq 0); $q = [U]::FindWindow('CabinetWClass', $n0); if ($q -ne [IntPtr]::Zero) { [U]::SetForegroundWindow($q) | Out-Null; [System.Windows.Forms.SendKeys]::SendWait('%{F4}'); Start-Sleep 2 }; Quit; Zapisz ($x); Run
 # historia schowka: domyslnie wylaczona, kolejnosc, tresc poufna, wklejanie klawiszami i mysza, obraz, przypiete po ponownym uruchomieniu
 function Klip { @(Get-Content "$env:APPDATA\Paker\Taskbar\schowek.txt" -Encoding UTF8 -ErrorAction SilentlyContinue) }
 function WinV { Dn 0x5B; Tap 0x56; Up 0x5B; Start-Sleep 1 }

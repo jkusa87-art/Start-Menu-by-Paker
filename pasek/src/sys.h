@@ -236,6 +236,14 @@ static Task pinTask(const ws& p) {
     if (t.key.empty()) t.key = lower(p);
     return t;
 }
+// ---------- Menedzer plikow by Paker pod ikona folderu i Win+E (do wlaczenia) ----------
+static std::atomic<bool> g_plUse{ false };
+static ws plExe() { // sciezka z instalatora Menedzera plikow; pusta = nie jest zainstalowany
+    for (DWORD f : { 0x00010000, 0x00020000 }) { wchar_t b[MAX_PATH] = L""; DWORD z = sizeof b; if (RegGetValueW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PakerFileManager", L"InstallLocation", RRF_RT_REG_SZ | f, 0, b, &z)) continue; ws p = b; p.erase(std::remove(p.begin(), p.end(), L'"'), p.end()); while (!p.empty() && p.back() == L'\\') p.pop_back(); p += L"\\File Manager by Paker.exe"; if (moduly::jest(p)) return p; }
+    return L"";
+}
+static bool isFolder(const Task& t) { return ws(PathFindFileNameW((t.exe.empty() ? t.key : t.exe).c_str())) == L"explorer.exe" || t.key == L"microsoft.windows.explorer" || lower(t.launch).find(L"file explorer") != ws::npos; }
+static bool plOpen() { ws p = g_s.pliki ? plExe() : L""; if (p.empty()) return false; run(p); return true; } // drugie uruchomienie wysuwa otwarte okno
 static void importPins() { // pierwszy raz: to, co bylo przypiete do paska Windows
     ws d = known(FOLDERID_RoamingAppData) + L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\"; WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW((d + L"*.lnk").c_str(), &f);
     if (h != INVALID_HANDLE_VALUE) { do g_s.pins.push_back(d + f.cFileName); while (FindNextFileW(h, &f)); FindClose(h); }

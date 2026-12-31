@@ -1,5 +1,5 @@
 // Pasek Zadan by Paker - podglad okien pod Alt+Tab
-// Skrot przejmuje hak klawiatury w osobnym watku. Reaguje tylko na Alt+Tab, Win+V (gdy historia schowka jest wlaczona) i na kilka klawiszy, gdy okno przelaczania jest otwarte; niczego nie zapisuje.
+// Skrot przejmuje hak klawiatury w osobnym watku. Reaguje tylko na Alt+Tab, Win+V i Win+E (gdy sa wlaczone w ustawieniach) i na kilka klawiszy, gdy okno przelaczania jest otwarte; niczego nie zapisuje.
 // Gdy program stoi, gra zajmuje caly ekran albo na wierzchu jest okno administratora, dziala zwykle Alt+Tab z Windows.
 #pragma once
 enum { S_NEXT, S_PREV, S_LEFT, S_RIGHT, S_UP, S_DOWN, S_CLOSE, S_GO, S_ESC }; static const UINT WM_SWITCH = WM_APP + 9;
@@ -19,6 +19,8 @@ static LRESULT CALLBACK swKey(int code, WPARAM w, LPARAM l) {
         swSend(held(VK_SHIFT) ? S_PREV : S_NEXT); return 1;
     } else if (!up && v == 'V' && g_clUse && (held(VK_LWIN) || held(VK_RWIN)) && !held(VK_CONTROL) && !held(VK_SHIFT) && !held(VK_MENU)) { // trzymany klawisz powtarza sie, ale okienko otwieramy raz
         if (!ate[v]) { ate[v] = true; swBlank(); PostMessageW(g_main, WM_REMOTE, 7, 0); } return 1;
+    } else if (!up && v == 'E' && g_plUse && (held(VK_LWIN) || held(VK_RWIN)) && !held(VK_CONTROL) && !held(VK_SHIFT) && !held(VK_MENU)) {
+        if (!ate[v]) { ate[v] = true; swBlank(); PostMessageW(g_main, WM_REMOTE, 8, 0); } return 1;
     }
     return CallNextHookEx(0, code, w, l);
 }
@@ -29,7 +31,7 @@ static DWORD WINAPI swThread(void*) {
     return 0;
 }
 static void swSetup() { // wlacza albo wylacza zgodnie z ustawieniem
-    g_swUse = g_s.alttab && !g_fgFull; bool need = g_s.alttab || g_s.clip; if (need && !g_swTid) { if (HANDLE t = CreateThread(0, 0, swThread, 0, 0, &g_swTid)) CloseHandle(t); else g_swTid = 0; } else if (!need && g_swTid) { PostThreadMessageW(g_swTid, WM_QUIT, 0, 0); g_swTid = 0; }
+    g_swUse = g_s.alttab && !g_fgFull; g_plUse = g_s.pliki && !g_fgFull && !plExe().empty(); bool need = g_s.alttab || g_s.clip || g_s.pliki; if (need && !g_swTid) { if (HANDLE t = CreateThread(0, 0, swThread, 0, 0, &g_swTid)) CloseHandle(t); else g_swTid = 0; } else if (!need && g_swTid) { PostThreadMessageW(g_swTid, WM_QUIT, 0, 0); g_swTid = 0; }
 }
 
 // ---------- kolejnosc okien: ostatnio uzywane pierwsze ----------

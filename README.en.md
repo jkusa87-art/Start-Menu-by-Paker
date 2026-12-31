@@ -112,6 +112,7 @@ Shift + the Windows key or Shift + clicking Start opens the regular system menu.
 - window previews on Alt+Tab: live pictures of recent windows, chosen with keys or the mouse, closed with the cross or Delete
 - a bar on every display (can be turned off); panels open where you click
 - windows in the bar’s color (Windows 11, turn it on in the settings): the active window’s border, title bars and the Windows accent color follow the theme
+- File Manager by Paker on the folder icon and Win+E (turn it on in the settings when it is installed); regular File Explorer stays available
 - clipboard history on Win+V (turn it on in the settings): recently copied texts and images, pasted with keys or the mouse, with pinning for the ones you need often
 - pinned programs you can reorder with the mouse, window list, icons of background programs
 
