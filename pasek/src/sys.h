@@ -388,11 +388,11 @@ static bool trayApply(const TrayMsg& m, size_t len) { // len: tyle bajtow przysz
     t->ours = ownTwin(*t); if (g_hostLog) { wchar_t gs[50] = L"-", c[60] = L""; if (t->hasGuid) StringFromGUID2(t->guid, gs, 50); GetClassNameW(t->h, c, 60); std::string o; readFile(dataDir() + L"\\zgloszenia.txt", o); o += "ikona " + u8(c) + " " + u8(gs) + " " + u8(t->tip.substr(0, 40)) + (t->ours ? " (wlasna)" : "") + "\n"; writeFile(dataDir() + L"\\zgloszenia.txt", o); } g_trayDirty = true; return added;
 }
 // W chwili startu wersja ikony potrafi trafic do ukrytego paska Windows zamiast do nas, a bez niej program nie otworzy menu. Taki program prosimy (najwyzej dwa razy) o ponowne zgloszenie, tak jak po restarcie Eksploratora.
-static std::map<std::pair<HWND, UINT>, int> g_asked;
-static std::vector<DWORD> trayUnsure(ULONGLONG now) { std::vector<DWORD> v; for (auto& t : g_tray) if (!t.verOk && !t.ours && now - t.since > 3000) { int& n = g_asked[{ t.h, t.id }]; if (n >= 2) continue; n++; t.since = now; DWORD p = 0; GetWindowThreadProcessId(t.h, &p); if (p && std::find(v.begin(), v.end(), p) == v.end()) v.push_back(p); } return v; }
+static std::map<std::pair<HWND, UINT>, int> g_verAsk;
+static std::vector<DWORD> trayUnsure(ULONGLONG now) { std::vector<DWORD> v; for (auto& t : g_tray) if (!t.verOk && !t.ours && now - t.since > 3000) { int& n = g_verAsk[{ t.h, t.id }]; if (n >= 2) continue; n++; t.since = now; DWORD p = 0; GetWindowThreadProcessId(t.h, &p); if (p && std::find(v.begin(), v.end(), p) == v.end()) v.push_back(p); } return v; }
 struct AskEnum { const std::vector<DWORD>* pids; UINT msg; };
 static BOOL CALLBACK askWin(HWND h, LPARAM l) { auto& a = *(AskEnum*)l; DWORD p = 0; GetWindowThreadProcessId(h, &p); if (std::find(a.pids->begin(), a.pids->end(), p) != a.pids->end()) SendNotifyMessageW(h, a.msg, 0, 0); return TRUE; }
-static void trayAsk(UINT msg) { auto v = trayUnsure(GetTickCount64()); if (v.empty()) return; AskEnum a{ &v, msg }; EnumWindows(askWin, (LPARAM)&a); for (auto i = g_asked.begin(); i != g_asked.end();) if (!IsWindow(i->first.first)) i = g_asked.erase(i); else ++i; }
+static void trayAsk(UINT msg) { auto v = trayUnsure(GetTickCount64()); if (v.empty()) return; AskEnum a{ &v, msg }; EnumWindows(askWin, (LPARAM)&a); for (auto i = g_verAsk.begin(); i != g_verAsk.end();) if (!IsWindow(i->first.first)) i = g_verAsk.erase(i); else ++i; }
 static void trayPrune() { for (size_t i = 0; i < g_tray.size();) if (!IsWindow(g_tray[i].h)) { delete g_tray[i].bmp; g_tray.erase(g_tray.begin() + i); g_trayDirty = true; } else i++; }
 static void trayClick(const TIcon& t, UINT down, UINT up, POINT p) {
     AllowSetForegroundWindow(ASFW_ANY); /* menu moze pokazywac inny proces tego samego programu */ auto post = [&](UINT e, bool v4) { if (v4) PostMessageW(t.h, t.cb, MAKEWPARAM(p.x, p.y), MAKELPARAM(e, t.id)); else PostMessageW(t.h, t.cb, t.id, e); }; auto send = [&](UINT e) { post(e, t.ver >= 4); };
