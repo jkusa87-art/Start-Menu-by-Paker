@@ -1,17 +1,18 @@
-## 0.13.0 (wersja testowa)
+## 0.14.0 (wersja testowa)
 
-Okna w kolorze paska (Windows 11).
+Pliki na ikony, głośność programów i szybsze Alt+Tab.
 
-- Ramka aktywnego okna, belki tytułu z napisami i kolor wyróżnienia Windows mogą być zgodne z motywem paska. Włączysz to w ustawieniach paska przyciskiem „Okna w kolorze paska”.
-- Odcień dopasowuje się do jasnego albo ciemnego trybu aplikacji Windows, więc napisy zostają czytelne.
-- Eksplorator z kartami, Ustawienia i przeglądarki same rysują górę okna, dlatego dostają ramkę i kolor wyróżnienia, bez koloru belki.
-- Po wyłączeniu, zamknięciu programu i po awarii wracają Twoje kolory Windows. Program niczego nie wstrzykuje do Eksploratora i nie zmienia plików systemu.
-- Menedżer plików by Paker może otwierać się z ikony folderu na pasku i pod Win+E. Przycisk „Menedżer plików (Win+E)” widać w ustawieniach paska, gdy ten program jest zainstalowany. Zwykły Eksplorator otworzysz prawym przyciskiem na ikonie folderu.
+- **Upuść plik na ikonie programu**, a otworzy się w tym programie. Przytrzymaj go nad ikoną otwartego programu, a jego okno wysunie się na wierzch. Plik zawsze zostaje na swoim miejscu.
+- **Głośność programów:** w szybkich ustawieniach ustawisz głośność osobno dla każdego programu, wyciszysz go i wybierzesz, przez co ma grać dźwięk, np. głośniki albo słuchawki.
+- **Alt+Tab:** trzymając Alt, wpisz kawałek tytułu, a zostaną tylko pasujące okna. Polskie litery możesz pisać bez ogonków, Backspace cofa. Cyfry 1–9 od razu przełączają na wybrane okno.
 
-Windows in the bar’s color (Windows 11).
+- **Okna w kolorze paska włączają się same** (Windows 11), także po aktualizacji. Wyłączysz je w ustawieniach paska.
+- **Ikony przy zegarze:** poprawione menu pod prawym przyciskiem w programach, które wcześniej go nie pokazywały.
 
-- The active window’s border, title bars with their text and the Windows accent color can follow the taskbar theme. Turn it on in the taskbar settings with “Windows in the bar’s color”.
-- The shade follows the light or dark Windows app mode, so text stays readable.
-- File Explorer with tabs, Settings and browsers draw the top of their window themselves, so they get the border and the accent color but not the title bar color.
-- When you turn it off, close the program or it crashes, your own Windows colors return. Nothing is injected into File Explorer and no system files are changed.
-- File Manager by Paker can open from the folder icon on the bar and with Win+E. The “File manager (Win+E)” button appears in the taskbar settings when that program is installed. Right-click the folder icon to open regular File Explorer.
+Files on icons, app volume and a faster Alt+Tab.
+
+- **Drop a file on a program’s icon** to open it in that program. Hold it over the icon of a running program and its window comes to the front. The file always stays where it was.
+- **App volume:** in quick settings you can set the volume of each program separately, mute it and choose where the sound plays, such as speakers or headphones.
+- **Alt+Tab:** while holding Alt, type part of a title to keep only the matching windows. Accents are optional and Backspace goes back. The digits 1–9 switch to a window right away.
+- **Windows in the bar’s color now turn on by themselves** (Windows 11), also after the update. You can turn them off in the taskbar settings.
+- **Icons next to the clock:** the right-click menu now works in programs that did not show it before.

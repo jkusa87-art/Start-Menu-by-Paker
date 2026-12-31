@@ -107,11 +107,13 @@ Shift + the Windows key or Shift + clicking Start opens the regular system menu.
 - day panel: clock, music, weather, calendar, a note, a timer and hardware status; a running timer also shows on the bar
 - panels can be made larger or smaller: drag a top corner and the size is remembered; double-click the corner to reset it
 - weather for your Windows location or for a city you type
+- a file dropped on a program’s icon opens in that program, and holding it over the icon brings the window to the front
+- volume of each program separately and a choice of speakers or headphones
 - quick settings: volume, brightness, dark mode, network, Bluetooth, screenshot, lock
 - hardware status: processor, memory, disk and its health, battery and its condition
-- window previews on Alt+Tab: live pictures of recent windows, chosen with keys or the mouse, closed with the cross or Delete
+- window previews on Alt+Tab: live pictures of recent windows, chosen with keys, the mouse or a digit 1–9; type part of a title to keep only matching windows; closed with the cross or Delete
 - a bar on every display (can be turned off); panels open where you click
-- windows in the bar’s color (Windows 11, turn it on in the settings): the active window’s border, title bars and the Windows accent color follow the theme
+- windows in the bar’s color (Windows 11, on by default, can be turned off in the settings): the active window’s border, title bars and the Windows accent color follow the theme
 - File Manager by Paker on the folder icon and Win+E (turn it on in the settings when it is installed); regular File Explorer stays available
 - clipboard history on Win+V (turn it on in the settings): recently copied texts and images, pasted with keys or the mouse, with pinning for the ones you need often
 - pinned programs you can reorder with the mouse, window list, icons of background programs

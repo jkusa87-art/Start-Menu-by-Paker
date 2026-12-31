@@ -107,11 +107,13 @@ Shift + klawisz Windows albo Shift + kliknięcie Start otwiera zwykłe menu syst
 - panel dnia: zegar, muzyka, pogoda, kalendarz, notatka, minutnik i stan sprzętu; działający minutnik widać też na pasku
 - okienka można powiększać i zmniejszać: złap myszą górny róg, a rozmiar się zapamięta; podwójne kliknięcie rogu przywraca zwykły
 - pogoda dla miejsca z lokalizacji Windows albo dla wpisanego miasta
+- plik upuszczony na ikonie programu otwiera się w tym programie, a przytrzymany nad ikoną wysuwa jego okno
+- głośność osobno dla każdego programu i wybór głośnika lub słuchawek
 - szybkie ustawienia: głośność, jasność, tryb ciemny, sieć, Bluetooth, zrzut ekranu, blokada
 - stan sprzętu: procesor, pamięć, dysk i jego zdrowie, bateria i jej kondycja
-- podgląd okien pod Alt+Tab: ostatnio używane okna z żywym podglądem, wybór klawiszami albo myszą, zamykanie krzyżykiem lub klawiszem Delete
+- podgląd okien pod Alt+Tab: ostatnio używane okna z żywym podglądem, wybór klawiszami, myszą albo cyfrą 1–9; wpisz kawałek tytułu, a zostaną tylko pasujące okna; zamykanie krzyżykiem lub klawiszem Delete
 - pasek na każdym monitorze (można wyłączyć); okienka otwierają się tam, gdzie klikniesz
-- okna w kolorze paska (Windows 11, do włączenia w ustawieniach): ramka aktywnego okna, belki tytułu i kolor wyróżnienia Windows zgodne z motywem
+- okna w kolorze paska (Windows 11, włączone od razu, wyłączysz w ustawieniach): ramka aktywnego okna, belki tytułu i kolor wyróżnienia Windows zgodne z motywem
 - Menedżer plików by Paker pod ikoną folderu i Win+E (do włączenia w ustawieniach, gdy jest zainstalowany); zwykły Eksplorator zostaje
 - historia schowka pod Win+V (do włączenia w ustawieniach): ostatnio skopiowane teksty i obrazy, wklejanie klawiszami albo myszą, przypinanie ważnych wpisów
 - przypinanie programów, kolejność zmieniana myszą, lista okien, ikony programów działających w tle

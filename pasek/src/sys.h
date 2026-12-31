@@ -8,6 +8,7 @@
 #include <iphlpapi.h>
 #include <netioapi.h>
 #include <mmdeviceapi.h>
+#include <audiopolicy.h>
 #include <netlistmgr.h>
 #include <setupapi.h>
 #include <wbemidl.h>
@@ -101,6 +102,44 @@ static void briWrite(Wmi& w, int v) {
         SysFreeString(cn); SysFreeString(mn); SysFreeString(pa);
     });
 }
+// ---------- glosnosc programow i wybor glosnika ----------
+static ws exeOf(DWORD pid);
+struct MixApp { ws key, exe; int vol = 0; bool mut = false; bool operator==(const MixApp& o) const { return key == o.key && vol == o.vol && mut == o.mut; } }; // key: sciezka programu malymi literami albo "#sys" (dzwieki systemu)
+struct MixOut { ws id, name; bool def = false; bool operator==(const MixOut& o) const { return id == o.id && name == o.name && def == o.def; } };
+struct Mix { std::vector<MixApp> apps; std::vector<MixOut> outs; bool operator==(const Mix& o) const { return apps == o.apps && outs == o.outs; } };
+struct MixCmd { ws key; int vol; }; // vol: 0-100, -1 = wycisz albo przywroc
+static Mix g_mix; static std::vector<MixCmd> g_mixCmd; static ws g_outCmd; static std::atomic<bool> g_mixOn{ false }; // g_mix, g_mixCmd i g_outCmd pod g_mm
+static void mixAdd(std::vector<MixApp>& v, const MixApp& a) { for (auto& o : v) if (o.key == a.key) { o.vol = max(o.vol, a.vol); o.mut = o.mut && a.mut; return; } v.push_back(a); } // kilka sesji jednego programu to jeden suwak
+static void mixSort(std::vector<MixApp>& v) { std::sort(v.begin(), v.end(), [](const MixApp& a, const MixApp& b) { bool x = a.key == L"#sys", y = b.key == L"#sys"; if (x != y) return y; ws p = PathFindFileNameW(a.key.c_str()), q = PathFindFileNameW(b.key.c_str()); return p != q ? p < q : a.key < b.key; }); }
+static void outSet(IMMDeviceEnumerator* en, const ws& id) { // to samo wywolanie, z ktorego korzystaja ustawienia dzwieku Windows; nie jest opisane w dokumentacji
+    static const CLSID C = { 0x870af99c, 0x171d, 0x4f9e, { 0xaf, 0x0d, 0xe6, 0x3d, 0xf4, 0x0c, 0x2b, 0xc9 } }; static const IID I = { 0xf8679f50, 0x850a, 0x41cf, { 0x9c, 0x72, 0x43, 0x0f, 0x29, 0x02, 0x90, 0xc8 } };
+    auto cur = [&](ERole r) { ws s; IMMDevice* d = 0; LPWSTR w = 0; if (SUCCEEDED(en->GetDefaultAudioEndpoint(eRender, r, &d)) && SUCCEEDED(d->GetId(&w))) s = w; CoTaskMemFree(w); if (d) d->Release(); return s; }; bool calls = cur(eConsole) == cur(eCommunications); // osobne urzadzenie do rozmow zostaje bez zmian
+    void* p = 0; if (FAILED(CoCreateInstance(C, 0, CLSCTX_ALL, I, &p)) || !p) return;
+    typedef HRESULT(STDMETHODCALLTYPE FnD)(void*, PCWSTR, ERole); for (ERole r : { eConsole, eMultimedia, eCommunications }) if (r != eCommunications || calls) vcall<FnD>(p, 13, id.c_str(), r); rel(p);
+}
+static Mix mixRead(IMMDeviceEnumerator* en, const std::vector<MixCmd>& cmd) { // wykonuje polecenia i zwraca stan po zmianie
+    Mix m; IMMDevice* d = 0; LPWSTR w = 0; ws def; if (!en || FAILED(en->GetDefaultAudioEndpoint(eRender, eConsole, &d)) || !d) return m;
+    if (SUCCEEDED(d->GetId(&w))) def = w; CoTaskMemFree(w);
+    IAudioSessionManager2* sm = 0; IAudioSessionEnumerator* se = 0; int n = 0; std::map<ws, bool> flip;
+    if (SUCCEEDED(d->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, 0, (void**)&sm)) && SUCCEEDED(sm->GetSessionEnumerator(&se)) && SUCCEEDED(se->GetCount(&n)))
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < n; i++) { // najpierw odczyt, zeby wyciszenie dzialalo tak samo na wszystkie sesje programu
+            IAudioSessionControl* c = 0; IAudioSessionControl2* c2 = 0; ISimpleAudioVolume* v = 0; AudioSessionState st = AudioSessionStateExpired; DWORD pid = 0; MixApp a; float f = 0; BOOL mu = FALSE;
+            if (SUCCEEDED(se->GetSession(i, &c)) && SUCCEEDED(c->GetState(&st)) && st != AudioSessionStateExpired && SUCCEEDED(c->QueryInterface(__uuidof(IAudioSessionControl2), (void**)&c2)) && SUCCEEDED(c->QueryInterface(__uuidof(ISimpleAudioVolume), (void**)&v))) {
+                bool sys = c2->IsSystemSoundsSession() == S_OK; c2->GetProcessId(&pid); a.exe = sys ? L"" : exeOf(pid); a.key = sys ? ws(L"#sys") : lower(a.exe);
+                if (!a.key.empty() && SUCCEEDED(v->GetMasterVolume(&f)) && SUCCEEDED(v->GetMute(&mu))) {
+                    if (!pass) { auto q = flip.emplace(a.key, mu != 0); if (!q.second) q.first->second = q.first->second && mu; }
+                    else { for (auto& k : cmd) if (k.key == a.key) { if (k.vol >= 0) { f = max(0, min(100, k.vol)) / 100.f; v->SetMasterVolume(f, 0); if (mu && k.vol) v->SetMute(mu = FALSE, 0); } else v->SetMute(mu = !flip[a.key], 0); } a.vol = (int)(f * 100 + .5f); a.mut = mu != 0; mixAdd(m.apps, a); } } }
+            if (v) v->Release();
+            if (c2) c2->Release();
+            if (c) c->Release(); }
+    if (se) se->Release();
+    if (sm) sm->Release();
+    d->Release(); mixSort(m.apps);
+    IMMDeviceCollection* dc = 0; UINT k = 0; static const PROPERTYKEY NAME = { { 0xa45c254e, 0xdf1c, 0x4efd, { 0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0 } }, 14 };
+    if (SUCCEEDED(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &dc)) && SUCCEEDED(dc->GetCount(&k))) for (UINT i = 0; i < k; i++) { MixOut o; IPropertyStore* s = 0; d = 0; w = 0; if (SUCCEEDED(dc->Item(i, &d)) && SUCCEEDED(d->GetId(&w))) { o.id = w; o.def = o.id == def; if (SUCCEEDED(d->OpenPropertyStore(STGM_READ, &s))) { o.name = propStr(s, NAME); s->Release(); } if (!o.name.empty()) m.outs.push_back(o); } CoTaskMemFree(w); if (d) d->Release(); }
+    if (dc) dc->Release();
+    return m;
+}
 static int netKind() { // jaka karta prowadzi teraz do internetu
     DWORD idx = 0; if (GetBestInterface(0x08080808, &idx) != NO_ERROR) return 0;
     MIB_IF_ROW2 r = {}; r.InterfaceIndex = idx; if (GetIfEntry2(&r) != NO_ERROR || r.OperStatus != IfOperStatusUp) return 0; return r.Type == IF_TYPE_IEEE80211 ? 2 : 1;
@@ -122,6 +161,7 @@ static void sysWorker() { // jeden watek na dane systemu: zawieszona usluga nie 
             v = (int)(f * 100 + .5f);
         }
         ch |= v != g_vol || (mu != 0) != (g_mut != 0); g_vol = v; g_mut = mu != 0;
+        { std::vector<MixCmd> mc; ws out; { std::lock_guard<std::mutex> l(g_mm); mc.swap(g_mixCmd); out.swap(g_outCmd); } if (en && !out.empty()) { outSet(en, out); ch = true; SetEvent(g_sysEv); /* od razu odczyt glosnosci nowego urzadzenia */ } if (g_mixOn || !mc.empty()) { Mix m = mixRead(en, mc); std::lock_guard<std::mutex> l(g_mm); if (!(m == g_mix)) { g_mix = m; ch = true; } } }
         int bs = g_briSet.exchange(-1); if (n == 0 || bs >= 0 || (g_panelOpen && n % 5 == 0)) { if (!wm) wm.reset(new Wmi(L"ROOT\\WMI")); if (bs >= 0 && g_bri >= 0) { briWrite(*wm, bs); g_bri = bs; } else { int b = briRead(*wm); ch |= b != g_bri; g_bri = b; } }
         { Media m = mediaStep(rt, g_mediaCmd.exchange(0)); std::lock_guard<std::mutex> l(g_mm); if (!(m == g_media)) { g_media = m; ch = true; } }
         if (n % 2 == 0) {
@@ -319,7 +359,7 @@ static void startGuard() {
 
 // ---------- ikony przy zegarze ----------
 // Programy zglaszaja ikony oknu klasy Shell_TrayWnd. Nasze ukryte okno o tej nazwie najpierw oddaje wszystko paskowi Windows, a potem zapamietuje ikone.
-struct TIcon { HWND h; UINT id, cb = 0, ver = 0; GUID guid = {}; bool hasGuid = false, hidden = false, ours = false; int mono = 0; Bitmap* bmp = 0; ws tip; RECT at = {}; };
+struct TIcon { HWND h; UINT id, cb = 0, ver = 0; GUID guid = {}; bool hasGuid = false, hidden = false, ours = false, known = false; int mono = 0; Bitmap* bmp = 0; ws tip; RECT at = {}; }; // known: widzielismy zgloszenie ikony albo jej wersje, wiec wiadomo, jakich zawiadomien oczekuje program
 static bool g_hostLog; static std::vector<TIcon> g_tray; static bool g_trayDirty;
 #pragma pack(push, 1)
 struct NID32 { DWORD cb, hWnd, uID, uFlags, uCb, hIcon; wchar_t tip[128]; DWORD state, mask; wchar_t info[256]; DWORD ver; wchar_t title[64]; DWORD infoFlags; GUID guid; DWORD balloon; };
@@ -336,9 +376,11 @@ static bool trayApply(const TrayMsg& m, size_t len) { // len: tyle bajtow przysz
     const size_t base = FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, tip); if (len < base || m.sig != 0x34753423) return false; const NID32& n = m.n; HWND h = h32(n.hWnd); bool hg = (n.uFlags & NIF_GUID) && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, balloon);
     TIcon* t = findIcon(h, n.uID, hg ? &n.guid : 0); bool added = false;
     if (m.msg == NIM_DELETE) { if (t) { delete t->bmp; g_tray.erase(g_tray.begin() + (t - g_tray.data())); g_trayDirty = true; } return false; }
-    if (m.msg == NIM_SETVERSION) { if (t && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, title)) t->ver = n.ver; return false; }
+    if (m.msg == NIM_SETVERSION) { if (t && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, title)) { t->ver = n.ver; t->known = true; } return false; }
     if (m.msg != NIM_ADD && m.msg != NIM_MODIFY) return false;
-    if (!t) { if (!IsWindow(h)) return false; TIcon x; x.h = h; x.id = n.uID; x.hasGuid = hg; if (hg) x.guid = n.guid; g_tray.push_back(x); t = &g_tray.back(); added = m.msg == NIM_ADD; }
+    if (!t) { if (!IsWindow(h)) return false; TIcon x; x.h = h; x.id = n.uID; x.hasGuid = hg; if (hg) x.guid = n.guid; g_tray.push_back(x); t = &g_tray.back(); }
+    if (m.msg == NIM_ADD) added = t->known = true; // takze ponowne zgloszenie: Eksplorator juz zna te ikone i odmawia, a program po odmowie nie podalby wersji i menu by nie dzialalo
+    if (hg && !t->hasGuid) { t->hasGuid = true; t->guid = n.guid; }
     t->h = h; if (n.uFlags & NIF_MESSAGE) t->cb = n.uCb;
     if (n.uFlags & NIF_ICON) { delete t->bmp; HICON ic = (HICON)(LONG_PTR)(LONG)n.hIcon; t->bmp = bmpFromIcon(ic, iconPixels(ic)); t->mono = monoKind(t->bmp); }
     if ((n.uFlags & NIF_TIP) && len >= base + 2) { size_t c = min<size_t>(128, (len - base) / 2), i = 0; while (i < c && n.tip[i]) i++; t->tip.assign(n.tip, i); }
@@ -347,9 +389,10 @@ static bool trayApply(const TrayMsg& m, size_t len) { // len: tyle bajtow przysz
 }
 static void trayPrune() { for (size_t i = 0; i < g_tray.size();) if (!IsWindow(g_tray[i].h)) { delete g_tray[i].bmp; g_tray.erase(g_tray.begin() + i); g_trayDirty = true; } else i++; }
 static void trayClick(const TIcon& t, UINT down, UINT up, POINT p) {
-    DWORD pid = 0; GetWindowThreadProcessId(t.h, &pid); AllowSetForegroundWindow(pid); auto send = [&](UINT e) { if (t.ver >= 4) PostMessageW(t.h, t.cb, MAKEWPARAM(p.x, p.y), MAKELPARAM(e, t.id)); else PostMessageW(t.h, t.cb, t.id, e); };
+    AllowSetForegroundWindow(ASFW_ANY); /* menu moze pokazywac inny proces tego samego programu */ auto post = [&](UINT e, bool v4) { if (v4) PostMessageW(t.h, t.cb, MAKEWPARAM(p.x, p.y), MAKELPARAM(e, t.id)); else PostMessageW(t.h, t.cb, t.id, e); }; auto send = [&](UINT e) { post(e, t.ver >= 4); };
     if (!t.cb) return;
     send(WM_MOUSEMOVE); send(down); send(up); if (t.ver >= 3) send(up == WM_RBUTTONUP ? WM_CONTEXTMENU : NIN_SELECT);
+    else if (!t.known) post(up == WM_RBUTTONUP ? WM_CONTEXTMENU : NIN_SELECT, true); // program zglosil sie przed startem paska i nie wiemy, ktorej wersji uzywa
 }
 static LRESULT CALLBACK hostProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_COPYDATA) {

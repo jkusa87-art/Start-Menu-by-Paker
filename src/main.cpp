@@ -45,7 +45,7 @@ using std::min; using std::max;
 #include "moduly.h"
 #include "motywy.h"
 typedef std::wstring ws;
-#define VER L"0.13.0"
+#define VER L"0.14.0"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
