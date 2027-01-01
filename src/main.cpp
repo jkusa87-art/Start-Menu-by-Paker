@@ -45,7 +45,7 @@ using std::min; using std::max;
 #include "moduly.h"
 #include "motywy.h"
 typedef std::wstring ws;
-#define VER L"0.15.0"
+#define VER L"0.15.1"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -424,8 +424,8 @@ static void setTheme() {
     bool d = g_s.theme == 2 || (g_s.theme == 0 && !regDw(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", 1));
     HIGHCONTRASTW hc = { sizeof hc, 0, 0 }; bool con = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON); int sk = con ? 0 : (int)g_s.skin; const Skin& z = SKIN[sk];
     COLORREF ac = sk && g_s.own ? d ? z.ad : z.al : g_s.color == 1 && !sk ? d ? RGB(64, 138, 240) : RGB(29, 111, 216) : ACC[g_s.color]; g_skin = sk;
-    if (d) g_t = { RGB(30,37,50), RGB(43,52,68), RGB(255,255,255), RGB(160,170,186), RGB(48,59,78), RGB(54,64,82), ac, true };
-    else g_t = { RGB(255,255,255), RGB(236,240,246), RGB(30,36,43), RGB(94,106,124), RGB(233,241,251), RGB(221,227,236), ac, false };
+    if (d) g_t = { RGB(20,27,42), RGB(31,40,58), RGB(243,246,251), RGB(179,191,211), RGB(38,49,71), RGB(38,49,71), ac, true };
+    else g_t = { RGB(255,255,255), RGB(238,241,247), RGB(16,24,40), RGB(75,88,112), RGB(233,241,251), RGB(225,230,238), ac, false };
     if (sk) { const COLORREF W = RGB(255, 255, 255); COLORREF x = d ? z.d1 : z.l1; // karta troche jasniejsza od tla motywu, napisy bez zmian
         if (d) { g_t.bg = mix(x, W, .05); g_t.bg2 = mix(x, W, .13); g_t.dim = RGB(190, 198, 212); g_t.hover = mix(g_t.bg, ac, .16); g_t.line = mix(g_t.bg, ac, .3); }
         else { g_t.bg = mix(x, W, .55); g_t.bg2 = mix(x, ac, .08); g_t.dim = RGB(78, 88, 106); g_t.hover = mix(g_t.bg, ac, .13); g_t.line = mix(x, ac, .22); } }
@@ -459,7 +459,7 @@ static void bmp(HDC dc, HBITMAP b, int x, int y, int s) {
     double q = min(1.0, min(s / (double)m.bmWidth, s / (double)abs(m.bmHeight))); int w = (int)(m.bmWidth * q), h = (int)(abs(m.bmHeight) * q);
     AlphaBlend(dc, x + (s - w) / 2, y + (s - h) / 2, w, h, d, 0, 0, m.bmWidth, abs(m.bmHeight), f); SelectObject(d, o); DeleteDC(d);
 }
-static COLORREF onAccent(COLORREF c) { return (GetRValue(c) * 299 + GetGValue(c) * 587 + GetBValue(c) * 114) / 1000 > 135 ? RGB(0, 0, 0) : RGB(255, 255, 255); }
+static COLORREF onAccent(COLORREF c) { return (GetRValue(c) * 299 + GetGValue(c) * 587 + GetBValue(c) * 114) / 1000 > 135 ? RGB(16, 24, 40) : RGB(255, 255, 255); }
 static void paintBuf(HWND h, std::function<void(HDC, RECT)> f) {
     PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r); HDC m = CreateCompatibleDC(dc); HBITMAP b = CreateCompatibleBitmap(dc, r.right, r.bottom); HGDIOBJ o = SelectObject(m, b), fo = GetCurrentObject(m, OBJ_FONT);
     f(m, r); BitBlt(dc, 0, 0, r.right, r.bottom, m, 0, 0, SRCCOPY); SelectObject(m, fo); SelectObject(m, o); DeleteObject(b); DeleteDC(m); EndPaint(h, &ps);
@@ -477,9 +477,9 @@ static void backdrop(HDC dc, RECT r) { // miekki gradient z poswiatami; liczony 
             double q = max(.5, g_k), lw = w / q, lh = h / q; g.ScaleTransform((REAL)q, (REAL)q); // wzor: gwiazdki i pasy na calosci, krajobraz na dole
             if (g_skin == SK_FAIRY) for (int i = 0; i * 84 < lh; i++) { GraphicsState st = g.Save(); g.TranslateTransform((REAL)(-i * 1040), (REAL)(i * 84)); motywWzor(g, g_skin, d, i * 1040, 0, lw, 84, lw, false); g.Restore(st); }
             else if (g_skin == SK_PAKER) motywWzor(g, g_skin, d, 0, 0, lw, lh, lw, false); else motywWzor(g, g_skin, d, 0, lh - 120, lw, 120, lw, false); }
-        else { using namespace Gdiplus; Graphics g(m); bool d = g_t.dark; LinearGradientBrush lb(Rect(-1, -1, w + 2, h + 2), d ? Color(255, 22, 29, 41) : Color(255, 247, 249, 252), d ? Color(255, 17, 22, 31) : Color(255, 233, 240, 249), LinearGradientModeVertical); g.FillRectangle(&lb, 0, 0, w, h);
-            auto glow = [&](double cx, double cy, double rad, Color c) { REAL R = (REAL)(rad * max(w, h)); GraphicsPath p; p.AddEllipse((REAL)(cx * w) - R, (REAL)(cy * h) - R, 2 * R, 2 * R); PathGradientBrush b(&p); b.SetCenterColor(c); Color e(0, c.GetR(), c.GetG(), c.GetB()); int n = 1; b.SetSurroundColors(&e, &n); REAL f[] = { 0, .35f, 1 }, q[] = { 0, .22f, 1 }; b.SetBlend(f, q, 3); g.FillPath(&b, &p); };
-            glow(.98, .02, .55, d ? Color(120, 24, 112, 124) : Color(200, 178, 238, 236)); glow(1.0, .75, .6, d ? Color(130, 32, 74, 150) : Color(190, 186, 212, 252)); glow(.02, 1.0, .45, d ? Color(105, 160, 84, 30) : Color(170, 255, 208, 170)); glow(.0, .1, .4, d ? Color(80, 40, 84, 160) : Color(130, 196, 218, 252)); }
+        else { using namespace Gdiplus; Graphics g(m); bool d = g_t.dark; g.Clear(d ? Color(255, 11, 16, 27) : Color(255, 238, 241, 247));
+            auto glow = [&](double cx, double cy, double rad, Color c) { REAL R = (REAL)(rad * max(w, h)); GraphicsPath p; p.AddEllipse((REAL)(cx * w) - R, (REAL)(cy * h) - R, 2 * R, 2 * R); PathGradientBrush b(&p); b.SetCenterColor(c); Color e(0, c.GetR(), c.GetG(), c.GetB()); int n = 1; b.SetSurroundColors(&e, &n); g.FillPath(&b, &p); };
+            glow(.12, 0, .62, d ? Color(255, 74, 42, 24) : Color(255, 255, 217, 184)); glow(1, 1, .62, d ? Color(255, 23, 51, 92) : Color(255, 185, 212, 245)); }
         SelectObject(m, o);
     }
     HGDIOBJ o = SelectObject(m, bm); BitBlt(dc, 0, 0, w, h, m, 0, 0, SRCCOPY); SelectObject(m, o); DeleteDC(m);
@@ -671,9 +671,9 @@ static void paintMenu(HDC dc, RECT rc) {
         else { int z = S(20); bmp(dc, getIcon(r.icon, z), q.left, q.top + (r.h - z) / 2, z); q.left += S(32); }
         text(dc, r.text, q, g_t.text, r.head ? g_fb : g_f);
     }
-    RECT p = rcPwr(), pm = rcPwrM(); bool h1 = g_area == A_PWR, h2 = g_area == A_PWRMENU; COLORREF pc = h1 ? RGB(255, 255, 255) : g_t.text; card(dc, p, S(10), h1 ? RGB(242, 101, 34) : g_t.bg); card(dc, pm, S(10), h2 ? g_t.accent : g_t.bg);
+    RECT p = rcPwr(), pm = rcPwrM(); bool h1 = g_area == A_PWR, h2 = g_area == A_PWRMENU; COLORREF pc = h1 ? RGB(255, 255, 255) : g_t.text; card(dc, p, S(10), h1 ? RGB(249, 115, 22) : g_t.bg); card(dc, pm, S(10), h2 ? g_t.accent : g_t.bg);
     ws pt = actName(g_s.pwr); int tw = textW(dc, pt, g_f), iw = S(14), room = p.right - p.left - S(16), gx = p.left + max(S(8), (int)(p.right - p.left - tw - iw - S(8)) / 2), cy = (p.top + p.bottom) / 2; (void)room;
-    { using namespace Gdiplus; Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); COLORREF c = h1 ? pc : RGB(242, 101, 34); Pen q(Color(GetRValue(c), GetGValue(c), GetBValue(c)), (REAL)(1.7 * g_k)); q.SetStartCap(LineCapRound); q.SetEndCap(LineCapRound); g.DrawArc(&q, gx, cy - S(6), S(12), S(12), -55, 290); g.DrawLine(&q, gx + S(6), cy - S(8), gx + S(6), cy - S(1)); }
+    { using namespace Gdiplus; Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); COLORREF c = h1 ? pc : RGB(249, 115, 22); Pen q(Color(GetRValue(c), GetGValue(c), GetBValue(c)), (REAL)(1.7 * g_k)); q.SetStartCap(LineCapRound); q.SetEndCap(LineCapRound); g.DrawArc(&q, gx, cy - S(6), S(12), S(12), -55, 290); g.DrawLine(&q, gx + S(6), cy - S(8), gx + S(6), cy - S(1)); }
     text(dc, pt, { gx + iw + S(8), p.top, p.right - S(6), p.bottom }, pc, g_f); arrow(dc, (pm.left + pm.right) / 2, (pm.top + pm.bottom) / 2, 0, h2 ? onAccent(g_t.accent) : g_t.text);
 }
 static void hit(POINT p, int& ar, int& ix) {
@@ -1044,7 +1044,7 @@ static void paintSet(HDC dc, RECT rc) {
         int wi = g_ad.pic ? S(32) + S(10) : 0, wt = textW(dc, ti, sb), wx = textW(dc, tx, f), ws2 = textW(dc, see, sb) + S(26), room = S(SW_) - S(24) - wi - wt - ws2 - S(20); wx = max(0, min(wx, room)); int x = (S(SW_) - (wi + wt + S(10) + wx + S(10) + ws2)) / 2, cy = t + S(24); x = max(x, S(8));
         if (g_ad.pic) { Gdiplus::Graphics g(dc); g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic); g.DrawImage(g_ad.pic, x, cy - S(16), S(32), S(32)); x += wi; }
         text(dc, ti, { x, t, x + wt + 2, t + S(48) }, g_t.text, sb); x += wt + S(10); text(dc, tx, { x, t, x + wx + 1, t + S(48) }, g_t.dim, f); x += wx + S(10);
-        RECT e = { x, cy - S(13), x + ws2, cy + S(13) }; rr(dc, e, S(13), g_foc == (int)g_ctl.size() - 1 ? g_t.text : RGB(242, 101, 34)); InflateRect(&e, -max(1, S(1.5)), -max(1, S(1.5))); rr(dc, e, S(12), g_t.bg); text(dc, see, e, g_t.text, sb, DT_CENTER);
+        RECT e = { x, cy - S(13), x + ws2, cy + S(13) }; rr(dc, e, S(13), g_foc == (int)g_ctl.size() - 1 ? g_t.text : RGB(249, 115, 22)); InflateRect(&e, -max(1, S(1.5)), -max(1, S(1.5))); rr(dc, e, S(12), g_t.bg); text(dc, see, e, g_t.text, sb, DT_CENTER);
     }
     SelectObject(dc, GetStockObject(SYSTEM_FONT)); for (HFONT x : { f,b,s,sb }) DeleteObject(x); g_k = k;
 }
@@ -1206,7 +1206,7 @@ static void radialDraw() {
                 Bitmap ic(w, hh, w * 4, PixelFormat32bppPARGB, (BYTE*)px.data()); double s = min(1.0, min(is / (double)w, is / (double)hh)); g.DrawImage(&ic, (REAL)(x * k - w * s / 2), (REAL)((y - 15) * k - hh * s / 2), (REAL)(w * s), (REAL)(hh * s)); } }
             Font f(fn, (REAL)(11.5 * k), FontStyleRegular, UnitPixel); SolidBrush t(col(on ? onAccent(g_t.accent) : g_t.text)); g.DrawString(r.text.c_str(), -1, &f, RectF((REAL)((x - 40) * k), (REAL)((y + 4) * k), (REAL)(80 * k), (REAL)(33 * k)), &sf, &t);
         }
-        disc(C, C, RAD_MID, col(RGB(242, 101, 34))); disc(C, C, RAD_MID - 2, col(g_t.bg)); Font f(fn, (REAL)(13 * k), FontStyleBold, UnitPixel); SolidBrush t(col(g_t.text)); sf.SetLineAlignment(StringAlignmentCenter);
+        disc(C, C, RAD_MID, col(RGB(249, 115, 22))); disc(C, C, RAD_MID - 2, col(g_t.bg)); Font f(fn, (REAL)(13 * k), FontStyleBold, UnitPixel); SolidBrush t(col(g_t.text)); sf.SetLineAlignment(StringAlignmentCenter);
         ws m = g_rsel < 0 ? L"Start" : g_ri[g_rsel].text; g.DrawString(m.c_str(), -1, &f, RectF((REAL)((C - 46) * k), (REAL)((C - 34) * k), (REAL)(92 * k), (REAL)(68 * k)), &sf, &t); }
     HGDIOBJ o = SelectObject(dc, bm); POINT zero = {}; SIZE sz = { z, z }; BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA }; UpdateLayeredWindow(g_rad, sc, 0, &sz, dc, &zero, 0, &bf, ULW_ALPHA); SelectObject(dc, o); DeleteObject(bm); DeleteDC(dc); ReleaseDC(0, sc);
 }
@@ -1282,7 +1282,7 @@ static void capDraw(bool force) {
     double tot; { Graphics m(sc); m.SetTextRenderingHint(TextRenderingHintAntiAlias); tot = capLay(v, [&](const ws& s) { RectF r; m.MeasureString(s.c_str(), -1, &f, PointF(0, 0), &sf, &r); return r.Width / k + 1; }); } g_cs = v;
     int w = (int)ceil(tot * k), h = (int)(CAP_H * k + .5); BITMAPINFO bi = {}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB }; void* bits = 0; HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); if (!bm) { DeleteDC(dc); ReleaseDC(0, sc); return; }
     { Bitmap b(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits); Graphics g(&b); g.SetSmoothingMode(SmoothingModeAntiAlias); g.SetPixelOffsetMode(PixelOffsetModeHalf); g.SetTextRenderingHint(TextRenderingHintAntiAlias); g.Clear(Color(0, 0, 0, 0));
-        auto col = [](COLORREF c, int a = 255) { return Color((BYTE)a, GetRValue(c), GetGValue(c), GetBValue(c)); }; const COLORREF OR = RGB(242, 101, 34);
+        auto col = [](COLORREF c, int a = 255) { return Color((BYTE)a, GetRValue(c), GetGValue(c), GetBValue(c)); }; const COLORREF OR = RGB(249, 115, 22);
         auto pill = [&](double x, double y, double pw, double ph, Color c) { GraphicsPath p; REAL X = (REAL)(x * k), Y = (REAL)(y * k), Q = (REAL)(ph * k), W2 = (REAL)(pw * k); p.AddArc(X, Y, Q, Q, 90, 180); p.AddArc(X + W2 - Q, Y, Q, Q, 270, 180); p.CloseFigure(); SolidBrush q(c); g.FillPath(&q, &p); };
         double fw = w / k; pill(0, 0, fw, CAP_H, col(g_t.dark ? RGB(74, 86, 108) : RGB(196, 205, 218))); pill(1, 1, fw - 2, CAP_H - 2, col(g_t.bg)); double cy = CAP_H / 2.0;
         for (size_t i = 0; i < v.size(); i++) {

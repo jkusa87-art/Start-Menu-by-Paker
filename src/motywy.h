@@ -5,13 +5,13 @@
 struct Skin { COLORREF d1, d2, l1, l2, ad, al; int hero; }; // motyw: tlo ciemne (dwa kolory przejscia), jasne, kolor wyrozniony w ciemnym i jasnym, postac
 enum { SK_CLASSIC, SK_FAIRY, SK_PAKER, SK_OCEAN, SK_FOREST, SK_SUNSET, NSKIN };
 static const Skin SKIN[NSKIN] = {
-    { RGB(24, 31, 48), RGB(24, 31, 48), RGB(250, 252, 255), RGB(250, 252, 255), RGB(232, 115, 12), RGB(232, 115, 12), 0 },
+    { RGB(20, 27, 42), RGB(11, 16, 27), RGB(255, 255, 255), RGB(246, 247, 250), RGB(249, 115, 22), RGB(249, 115, 22), 0 }, // wspolna paleta: STANDARD.md na pakersoft.com
     { RGB(50, 26, 78), RGB(28, 22, 62), RGB(247, 238, 255), RGB(255, 243, 226), RGB(244, 180, 58), RGB(132, 56, 184), 1 },
     { RGB(40, 40, 43), RGB(24, 24, 26), RGB(243, 242, 240), RGB(229, 228, 226), RGB(247, 128, 24), RGB(190, 76, 8), 2 },
     { RGB(8, 50, 78), RGB(6, 34, 62), RGB(228, 244, 252), RGB(222, 238, 250), RGB(64, 200, 226), RGB(0, 104, 146), 0 },
     { RGB(20, 52, 38), RGB(14, 36, 32), RGB(236, 247, 235), RGB(226, 240, 230), RGB(134, 212, 100), RGB(36, 116, 48), 0 },
     { RGB(82, 28, 56), RGB(42, 24, 66), RGB(255, 238, 226), RGB(252, 230, 240), RGB(255, 136, 98), RGB(190, 54, 66), 0 } };
-static const COLORREF ACC[] = { RGB(232, 115, 12), RGB(37, 99, 201), RGB(192, 42, 107), RGB(15, 124, 128), RGB(106, 75, 196) };
+static const COLORREF ACC[] = { RGB(249, 115, 22), RGB(37, 99, 201), RGB(192, 42, 107), RGB(15, 124, 128), RGB(106, 75, 196) };
 // delikatny wzor motywu w prostokacie x, y, w, h; W: szerokosc calego paska albo okna, zeby wzor byl wspolny; przyciecie ustawia wywolujacy
 static void motywWzor(Gdiplus::Graphics& g, int skin, bool dark, double x, double y, double w, double h, double W, bool top) {
     using namespace Gdiplus; if (skin <= SK_CLASSIC || skin >= NSKIN || w <= 0) return;

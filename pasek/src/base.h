@@ -42,7 +42,7 @@ using std::max; using std::min;
 #include "motywy.h"
 typedef std::wstring ws;
 using namespace Gdiplus;
-#define VER L"0.15.0"
+#define VER L"0.15.1"
 
 #ifndef I18N_INC // z tej czesci korzystaja tez Narzedzia, z wlasnymi tekstami i folderem
 #define I18N_INC "i18n.inc"
@@ -292,14 +292,14 @@ static bool sysDark() { return !regDw(PERS, L"SystemUsesLightTheme", 1); }
 static bool highContrast() { HIGHCONTRASTW h = { sizeof h, 0, 0 }; return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof h, &h, 0) && (h.dwFlags & HCF_HIGHCONTRASTON); }
 static void setTheme() {
     bool d = g_s.theme == 2 || (!g_s.theme && sysDark()); COLORREF a = ACC[g_s.color]; bool lite = g_s.style == ST_LITE;
-    if (d) g_t = { argb(255, 243, 245, 250), argb(255, 179, 189, 208), argb(205, 24, 31, 48), argb(255, 28, 36, 54), argb(24, 255, 255, 255), argb(46, 255, 255, 255), argb(34, 255, 255, 255), Color(), Color(), true, 0, Color() };
-    else g_t = { argb(255, 29, 36, 51), argb(255, 70, 81, 106), argb(205, 250, 252, 255), argb(255, 245, 247, 251), argb(lite ? 255 : 165, 255, 255, 255), argb(lite ? 40 : 215, lite ? 40 : 255, lite ? 55 : 255, lite ? 90 : 255), argb(26, 30, 45, 80), Color(), Color(), false, 0, Color() };
+    if (d) g_t = { argb(255, 243, 246, 251), argb(255, 179, 191, 211), argb(205, 20, 27, 42), argb(255, 20, 27, 42), argb(24, 255, 255, 255), argb(46, 255, 255, 255), argb(34, 255, 255, 255), Color(), Color(), true, 0, Color() };
+    else g_t = { argb(255, 16, 24, 40), argb(255, 75, 88, 112), argb(205, 255, 255, 255), argb(255, 246, 247, 250), argb(lite ? 255 : 165, 255, 255, 255), argb(lite ? 40 : 215, lite ? 40 : 255, lite ? 55 : 255, lite ? 90 : 255), argb(26, 30, 45, 80), Color(), Color(), false, 0, Color() };
     if (g_s.skin && !highContrast()) { // motyw zmienia tlo, linie i kolor wyrozniony; napisy zostaja takie same, wiec sa czytelne
         const Skin& s = SKIN[g_s.skin]; COLORREF x = d ? s.d1 : s.l1, y = d ? s.d2 : s.l2; if (g_s.own) a = d ? s.ad : s.al; auto up = [&](int v) { return d ? v + 5 : v; };
         g_t.skin = g_s.skin; g_t.glass = argb(d ? 214 : 218, GetRValue(x), GetGValue(x), GetBValue(x)); g_t.glass2 = argb(d ? 214 : 218, GetRValue(y), GetGValue(y), GetBValue(y)); g_t.solid = argb(255, up(GetRValue(x)), up(GetGValue(x)), up(GetBValue(x))); if (!lite) g_t.line = argb(d ? 84 : 110, GetRValue(a), GetGValue(a), GetBValue(a));
     } else g_t.glass2 = g_t.glass;
     if (highContrast()) { auto c = [](int i) { COLORREF x = GetSysColor(i); return Color(GetRValue(x), GetGValue(x), GetBValue(x)); }; g_t.ink = g_t.dim = g_t.line = c(COLOR_WINDOWTEXT); g_t.glass = g_t.glass2 = g_t.solid = c(COLOR_WINDOW); g_t.tile = argb(0, 0, 0, 0); a = GetSysColor(COLOR_HIGHLIGHT); }
-    g_t.acc = Color(GetRValue(a), GetGValue(a), GetBValue(a)); g_t.onAcc = (GetRValue(a) * 299 + GetGValue(a) * 587 + GetBValue(a) * 114) / 1000 > 135 ? Color(29, 18, 6) : Color(255, 255, 255);
+    g_t.acc = Color(GetRValue(a), GetGValue(a), GetBValue(a)); g_t.onAcc = (GetRValue(a) * 299 + GetGValue(a) * 587 + GetBValue(a) * 114) / 1000 > 135 ? Color(16, 24, 40) : Color(255, 255, 255);
 }
 static int CALLBACK hasFont(const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM l) { *(bool*)l = true; return 0; }
 static bool fontOk(const wchar_t* n) { bool ok = false; LOGFONTW q = {}; q.lfCharSet = DEFAULT_CHARSET; lstrcpynW(q.lfFaceName, n, LF_FACESIZE); HDC dc = GetDC(0); EnumFontFamiliesExW(dc, &q, (FONTENUMPROCW)hasFont, (LPARAM)&ok, 0); ReleaseDC(0, dc); return ok; }

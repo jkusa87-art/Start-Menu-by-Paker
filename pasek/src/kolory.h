@@ -6,7 +6,7 @@ static bool win11() { static int r = -1; if (r < 0) { typedef LONG(WINAPI* F)(OS
 enum { DW_BORDER = 34, DW_CAPTION, DW_TEXT, DW_BACKDROP = 38 }; static const COLORREF KDEF = 0xFFFFFFFF;
 struct Kolory { bool on = false; COLORREF frame = 0, cap = 0, ink = 0, dim = 0, acc = 0; bool operator==(const Kolory& o) const { return on == o.on && frame == o.frame && cap == o.cap && ink == o.ink && dim == o.dim && acc == o.acc; } };
 static Kolory kolMotyw(bool dark) { // odcien wedlug trybu aplikacji Windows, nie paska: znaki na belkach i kartach rysuja same programy, czarne albo biale
-    const Skin& s = SKIN[g_s.skin]; bool own = g_s.skin && g_s.own; Kolory k; k.on = true; k.acc = own ? s.al : ACC[g_s.color]; k.frame = own && dark ? s.ad : k.acc; k.cap = dark ? s.d1 : s.l1; k.ink = dark ? RGB(243, 245, 250) : RGB(29, 36, 51); k.dim = dark ? RGB(179, 189, 208) : RGB(70, 81, 106); return k;
+    const Skin& s = SKIN[g_s.skin]; bool own = g_s.skin && g_s.own; Kolory k; k.on = true; k.acc = own ? s.al : ACC[g_s.color]; k.frame = own && dark ? s.ad : k.acc; k.cap = dark ? s.d1 : s.l1; k.ink = dark ? RGB(243, 246, 251) : RGB(16, 24, 40); k.dim = dark ? RGB(179, 191, 211) : RGB(75, 88, 112); return k;
 }
 static Kolory kolChce() { return g_s.okna && win11() && !highContrast() ? kolMotyw(!regDw(PERS, L"AppsUseLightTheme", 1)) : Kolory(); }
 // ---------- okna ----------
