@@ -104,7 +104,7 @@ Check 'ostatni motyw zapisany w obu' ((Wsp 'Motyw') -eq 5 -and (Plik $data 'skin
 
 # 4. wybor w instalatorze
 $p = Start-Process $Setup '/LANG=1045' -PassThru; Start-Sleep 5; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2; Shot '07-instalator-wybor'; Stop-Process $p -Force; Start-Sleep 1
-Start-Process $Setup '/S /MODULY=menu' -Wait; Check 'instalator: samo menu' ((Wait 15 { MenuOn }) -and (Wait 8 { -not (PasekOn) }) -and (Wyb) -eq 1); Start-Sleep 2; Check 'instalator: samo menu, pasek Windows wrocil' (RealOn); Check 'instalator: bez autostartu paska' (-not (Auto 'PakerTaskbar'))
+Start-Process $Setup '/S /MODULY=menu' -Wait; Check 'instalator: samo menu' ((Wait 15 { MenuOn }) -and (Wait 8 { -not (PasekOn) }) -and (Wait 8 { (Wyb) -eq 1 })); Start-Sleep 2; Check 'instalator: samo menu, pasek Windows wrocil' (RealOn); Check 'instalator: bez autostartu paska' (-not (Auto 'PakerTaskbar'))
 Start-Process $exe; Start-Sleep 4; Check 'wylaczony pasek nie startuje' (-not (PasekOn))
 Start-Process $Setup '/S /MODULY=pasek' -Wait; Check 'instalator: sam pasek' ((Wait 20 { BarOn }) -and -not (MenuOn) -and (Wyb) -eq 2); Shot '08-sam-pasek'
 Start-Process $Setup '/S /MODULY=oba' -Wait; Check 'instalator: oba' ((Wait 20 { BarOn }) -and (Wait 5 { MenuOn })); Start-Sleep 3

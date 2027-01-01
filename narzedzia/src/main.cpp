@@ -10,7 +10,7 @@
 
 enum { N_STREFY, N_WIERZCH, N_TEKST, N_PIPETA, N_MIKROFON, N_CZUWAJ, NNARZ };
 enum { WM_TACKA = WM_APP + 80, WM_TEKST, WM_UZYJ, WM_UKLADAJ };
-struct Ust { int wl[NNARZ] = { 1, 1, 1, 1, 1, 1 }; int lit[NNARZ] = { 'Z', 'W', 'T', 'K', 'X', 0 }; int uklad = 0, ad = 0, autoSet = 0; } g_u; // wl: wlaczone, lit: litera w skrocie Win + Ctrl + litera
+struct Ust { int wl[NNARZ] = { 1, 1, 1, 1, 1, 1 }; int lit[NNARZ] = { 'Z', 'W', 'E', 'K', 'X', 0 }; int uklad = 0, ad = 0, autoSet = 0; } g_u; // wl: wlaczone, lit: litera w skrocie Win + Ctrl + litera
 static bool g_zajete[NNARZ], g_czuwa, g_wycisz; static std::set<HWND> g_wierzch; static Layer g_pan, g_dym, g_str, g_lupa; static HWND g_snap;
 
 // ---------- ustawienia ----------
@@ -155,8 +155,8 @@ static void snapStart(int tryb) {
     g_cel = GetForegroundWindow(); ShowWindow(g_dym.h, SW_HIDE); int x = GetSystemMetrics(SM_XVIRTUALSCREEN), y = GetSystemMetrics(SM_YVIRTUALSCREEN), w = GetSystemMetrics(SM_CXVIRTUALSCREEN), h = GetSystemMetrics(SM_CYVIRTUALSCREEN); if (!g_ob.nowy(w, h)) return; g_ob.x = x; g_ob.y = y; HDC s = GetDC(0); BitBlt(g_ob.dc, 0, 0, w, h, s, x, y, SRCCOPY | CAPTUREBLT); ReleaseDC(0, s); GdiFlush();
     if (tryb == N_TEKST) { if (!g_ciem.nowy(w, h)) { g_ob.wolny(); return; } for (size_t i = 0, n = (size_t)w * h; i < n; i++) { DWORD v = g_ob.p[i]; g_ciem.p[i] = (v >> 1 & 0x7F7F7F) + (v >> 3 & 0x1F1F1F); } }
     g_tryb = tryb; g_zazn = false; g_zr = {}; SetWindowPos(g_snap, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW); InvalidateRect(g_snap, 0, 0); UpdateWindow(g_snap); SetForegroundWindow(g_snap); SetFocus(g_snap);
-    if (tryb == N_PIPETA) { lupa(); SetWindowPos(g_lupa.h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW); }
     dym(ikona(tryb), nazwa(tryb), tryb == N_TEKST ? T(L"Zaznacz tekst myszą. Esc: anuluj.") : T(L"Kliknij kolor. Z klawiszem Shift skopiuje zapis RGB. Esc: anuluj."), -1, 3500);
+    if (tryb == N_PIPETA) { lupa(); SetWindowPos(g_lupa.h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW); } // po dymku, zeby go nie zaslonil
 }
 
 // ---------- rozpoznawanie tekstu wbudowane w Windows; obraz zostaje na komputerze ----------

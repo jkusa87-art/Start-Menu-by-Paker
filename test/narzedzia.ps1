@@ -71,7 +71,7 @@ $r = [N]::Ramka($h); $cx = $r[0] + 115; $cy = $r[3] - 90; [N]::SetCursorPos($cx,
 [N]::Skrot('K'); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; Check 'Esc zamyka pipete' (-not (Widac 'PakerToolsSnap'))
 
 # 6. tekst z ekranu: caly program i samo rozpoznawanie
-[System.Windows.Forms.Clipboard]::SetText('puste'); $r = [N]::Ramka($h); [N]::Skrot('T'); Check 'tekst: zrzut' (Wait 3 { Widac 'PakerToolsSnap' }); $a = $r[0] + 30; $b = $r[1] + 70; [N]::SetCursorPos($a, $b) | Out-Null; Start-Sleep -Milliseconds 300; [N]::Mysz(2); [N]::Jedz($a, $b, $r[2] - 40, $r[1] + 175); Shot '08-zaznaczanie'; [N]::Mysz(4); Wait 12 { (Schowek) -ne 'puste' } | Out-Null; Start-Sleep 1; Shot '09-tekst'; $t = Schowek
+[System.Windows.Forms.Clipboard]::SetText('puste'); $r = [N]::Ramka($h); [N]::Skrot('E'); Check 'tekst: zrzut' (Wait 3 { Widac 'PakerToolsSnap' }); $a = $r[0] + 30; $b = $r[1] + 70; [N]::SetCursorPos($a, $b) | Out-Null; Start-Sleep -Milliseconds 300; [N]::Mysz(2); [N]::Jedz($a, $b, $r[2] - 40, $r[1] + 175); Shot '08-zaznaczanie'; [N]::Mysz(4); Wait 12 { (Schowek) -ne 'puste' } | Out-Null; Start-Sleep 1; Shot '09-tekst'; $t = Schowek
 Add-Type -AssemblyName System.Runtime.WindowsRuntime -ErrorAction SilentlyContinue; $bm = New-Object System.Drawing.Bitmap 700, 120; $g = [System.Drawing.Graphics]::FromImage($bm); $g.Clear([System.Drawing.Color]::White); $g.DrawString('Invoice 4821', (New-Object System.Drawing.Font 'Segoe UI', 36), [System.Drawing.Brushes]::Black, 10, 20); $bm.Save("$PWD\$Out\ocr.png"); $e = (Start-Process $exe "/ocr `"$PWD\$Out\ocr.png`" `"$PWD\$Out\ocr.txt`"" -Wait -PassThru).ExitCode; $o = Get-Content "$Out\ocr.txt" -Raw
 if ($e -eq 1) { Write-Host "::warning::Ten system nie ma rozpoznawania tekstu; sprawdzony tylko komunikat"; Check 'brak OCR: schowek nietkniety' ($t -eq 'puste') } else { Check "tekst z pliku ($e, $o)" ($o -match '4821'); Check "tekst z ekranu ($t)" ($t -match 'Paker' -and $t -match '2027') }
 
@@ -85,7 +85,7 @@ Start-Process $exe '/settings'; Start-Sleep 2; Shot '11-okno-pl'; Start-Process 
 Start-Process $Setup '/S /MODULY=wszystko' -Wait; Check 'wszystko dziala' ((Wait 25 { (On 'PasekZadan') -and (On 'MenuStart') -and (On 'Narzedzia') }) -and (Wyb) -eq 7); Start-Sleep 4; Shot '12-wszystko'
 Start-Process "$dir\MenuStart.exe" '/settings'; Start-Sleep 3; Shot '13-ustawienia-menu'; Start-Process "$dir\PasekZadan.exe" '/settings'; Start-Sleep 3; Shot '14-ustawienia-paska'
 Get-Process Narzedzia | Stop-Process -Force; Start-Sleep 1; Check 'awaria narzedzi nie zamyka reszty' ((On 'PasekZadan') -and (On 'MenuStart'))
-$p = Start-Process $Setup '/LANG=1045' -PassThru; Start-Sleep 5; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2; Shot '15-instalator'; Stop-Process $p -Force; Start-Sleep 1
+Start-Process "$dir\MenuStart.exe" '/exit' -Wait; Start-Process "$dir\PasekZadan.exe" '/exit' -Wait; Start-Sleep 1; $p = Start-Process $Setup '/LANG=1045' -PassThru; Start-Sleep 5; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2; Shot '15-instalator'; Stop-Process $p -Force; Start-Sleep 1
 Start-Process "$dir\Odinstaluj.exe" '/S' -Wait; Check 'odinstalowanie' (Wait 30 { -not (Test-Path $dir) }); Check 'autostart usuniety' (-not (Auto 'PakerTools')); Check 'procesy zamkniete' (-not (On 'Narzedzia')); Stop-Process $tp -Force -ErrorAction SilentlyContinue
 if ($script:bad) { throw "Bledy: $($script:bad)" }
 exit 0
