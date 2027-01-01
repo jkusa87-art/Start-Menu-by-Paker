@@ -18,6 +18,15 @@
 
 Klasyczne menu Start i ładniejszy pasek zadań w jednym programie. Instalujesz oba albo tylko jedno. Wyszukiwarka bez internetu, sześć wspólnych motywów, muzyka, pogoda, kalendarz i podgląd okien. 14 języków. Wersja testowa. Działa jako osobny program i nie zmienia plików systemu. Gdy go zamkniesz, od razu wraca zwykły pasek Windows, także po awarii programu. Styl „Lekki” jest dla słabszych komputerów. Zastępuje pasek na wszystkich monitorach albo tylko na głównym. Shift + klawisz Windows otwiera zwykłe menu, a po zamknięciu programu wraca ono od razu.
 
+**Narzędzia** (osobno włączane w instalatorze albo w ustawieniach, skróty można zmienić):
+
+- **Strefy okien**, Win + Ctrl + Z: układa okna obok siebie w jednym z sześciu układów. Działa też przeciąganie okna z klawiszem Shift.
+- **Okno na wierzchu**, Win + Ctrl + W.
+- **Tekst z ekranu**, Win + Ctrl + G: zaznacz fragment, a tekst trafi do schowka. Rozpoznaje go sam Windows, bez internetu.
+- **Pipeta**, Win + Ctrl + K: kopiuje kolor spod kursora.
+- **Wycisz mikrofon**, Win + Ctrl + X: wycisza wszystkie mikrofony naraz.
+- **Nie usypiaj**: komputer i ekran nie zasną.
+
 ## 📥 Pobierz
 
 Zawsze najnowsza wersja. Za darmo i bez konta.
@@ -131,7 +140,7 @@ Shift + klawisz Windows albo Shift + kliknięcie Start otwiera zwykłe menu syst
 - Menu okna nie działa na oknach uruchomionych jako administrator, a programy z własnym paskiem tytułu (np. przeglądarki) mogą pomijać blokadę zamykania. Schowane okna wracają po zamknięciu programu.
 - Z internetem łączą się: pogoda, sprawdzanie nowej wersji i dolny pasek okna ustawień ([prywatność](PRIVACY.md)).
 - Instalator nie ma podpisu cyfrowego, więc Windows może ostrzec przed nieznanym wydawcą.
-- Program jest niezależny i nie jest powiązany z firmą Microsoft ani z projektami Classic Shell i Open-Shell.
+- Program jest niezależny i nie jest powiązany z firmą Microsoft.
 
 ## Budowanie
 

@@ -10,7 +10,7 @@
 
 enum { N_STREFY, N_WIERZCH, N_TEKST, N_PIPETA, N_MIKROFON, N_CZUWAJ, NNARZ };
 enum { WM_TACKA = WM_APP + 80, WM_TEKST, WM_UZYJ, WM_UKLADAJ };
-struct Ust { int wl[NNARZ] = { 1, 1, 1, 1, 1, 1 }; int lit[NNARZ] = { 'Z', 'W', 'E', 'K', 'X', 0 }; int uklad = 0, ad = 0, autoSet = 0; } g_u; // wl: wlaczone, lit: litera w skrocie Win + Ctrl + litera
+struct Ust { int wl[NNARZ] = { 1, 1, 1, 1, 1, 1 }; int lit[NNARZ] = { 'Z', 'W', 'G', 'K', 'X', 0 }; int uklad = 0, ad = 0, autoSet = 0; } g_u; // wl: wlaczone, lit: litera w skrocie Win + Ctrl + litera
 static bool g_zajete[NNARZ], g_czuwa, g_wycisz; static std::set<HWND> g_wierzch; static Layer g_pan, g_dym, g_str, g_lupa; static HWND g_snap;
 
 // ---------- ustawienia ----------
@@ -30,6 +30,9 @@ static void wczytaj() {
 static void wspolneWez() { auto w = moduly::wspolne(); g_s.theme = w.tryb; g_s.lang = w.jezyk; g_lang = g_s.lang ? g_s.lang - 1 : sysLang(); g_s.skin = w.motyw; g_s.color = w.kolor; g_s.own = w.wlasny; }
 static void wspolneDaj() { moduly::Wspolne w; w.tryb = g_s.theme; w.jezyk = g_s.lang; w.motyw = g_s.skin; w.kolor = g_s.color; w.wlasny = g_s.own; moduly::oglos(moduly::NARZ, w); }
 static void skroty(bool on) { for (int i = 0; i < NNARZ; i++) { UnregisterHotKey(g_main, 10 + i); g_zajete[i] = false; if (on && g_u.wl[i] && g_u.lit[i]) g_zajete[i] = !RegisterHotKey(g_main, 10 + i, MOD_WIN | MOD_CONTROL | MOD_NOREPEAT, g_u.lit[i]); } }
+static void wolneSkroty() { // pierwsze uruchomienie: litera zajeta przez Windows albo inny program zmienia sie na wolna
+    for (int i = 0; i < NNARZ; i++) if (g_zajete[i]) for (const char* c = "GHJLRUYAIB"; *c; c++) { bool moja = false; for (int l : g_u.lit) moja |= l == *c; if (moja || !RegisterHotKey(g_main, 10 + i, MOD_WIN | MOD_CONTROL | MOD_NOREPEAT, *c)) continue; g_u.lit[i] = *c; g_zajete[i] = false; break; }
+}
 static ws skrot(int i) { return g_u.lit[i] ? ws(L"Win + Ctrl + ") + (wchar_t)g_u.lit[i] : L""; }
 
 static bool autostartNarz() { return RegGetValueW(HKEY_CURRENT_USER, RUNKEY, moduly::wpis(moduly::NARZ), RRF_RT_REG_SZ, 0, 0, 0) == 0; }
@@ -312,11 +315,11 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     if (ex) { HWND o = moduly::okno(moduly::NARZ); if (o) { PostMessageW(o, WM_REMOTE, 2, 0); for (int i = 0; i < 50 && IsWindow(o); i++) Sleep(100); } return 0; }
     if (!moduly::start(moduly::NARZ, bg, set)) return 0;
     HANDLE mx = CreateMutexW(0, TRUE, L"Local\\PakerTools"); if (GetLastError() == ERROR_ALREADY_EXISTS) { for (int i = 0; i < 30; i++) { if (HWND o = moduly::okno(moduly::NARZ)) { if (!bg) { AllowSetForegroundWindow(ASFW_ANY); PostMessageW(o, WM_REMOTE, 1, 0); } return 0; } DWORD r = WaitForSingleObject(mx, 100); if (r == WAIT_OBJECT_0 || r == WAIT_ABANDONED) break; if (i == 29) return 0; } }
-    wczytaj(); wspolneWez(); if (force) { g_s.lang = force; g_lang = force - 1; wspolneDaj(); } setTheme(); if (!g_u.autoSet) { moduly::autostart(moduly::NARZ, true); g_u.autoSet = 1; zapisz(); } else if (autostartNarz()) moduly::autostart(moduly::NARZ, true);
+    wczytaj(); wspolneWez(); if (force) { g_s.lang = force; g_lang = force - 1; wspolneDaj(); } setTheme(); bool nowy = !g_u.autoSet; if (nowy) { moduly::autostart(moduly::NARZ, true); g_u.autoSet = 1; zapisz(); } else if (autostartNarz()) moduly::autostart(moduly::NARZ, true);
     WNDCLASSEXW c = { sizeof c }; c.hInstance = hi; c.hCursor = LoadCursor(0, IDC_ARROW); c.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); auto reg = [&](WNDPROC p, const wchar_t* n) { c.lpfnWndProc = p; c.lpszClassName = n; RegisterClassExW(&c); }; reg(mainProc, L"PakerToolsMain"); reg(panProc, L"PakerToolsPanel"); reg(DefWindowProcW, L"PakerToolsTip"); reg(strProc, L"PakerToolsZones"); reg(snapProc, L"PakerToolsSnap");
     g_tbCreated = RegisterWindowMessageW(L"TaskbarCreated"); const DWORD EX = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, CICHE = EX | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT; auto okno = [&](DWORD e, const wchar_t* n) { return CreateWindowExW(e, n, APPNAME, WS_POPUP, 0, 0, 10, 10, 0, 0, hi, 0); };
     g_main = okno(WS_EX_TOOLWINDOW, L"PakerToolsMain"); g_pan.h = okno(WS_EX_APPWINDOW | WS_EX_LAYERED, L"PakerToolsPanel"); g_dym.h = okno(CICHE, L"PakerToolsTip"); g_lupa.h = okno(CICHE, L"PakerToolsTip"); g_str.h = okno(CICHE, L"PakerToolsZones"); g_snap = okno(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"PakerToolsSnap");
-    skroty(true); g_wycisz = mikrofony(-1) == 1; if (g_wycisz) SetTimer(g_main, 4, 3000, 0); tacka(NIM_ADD); SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, 0, ruch, 0, 0, WINEVENT_OUTOFCONTEXT); if (!bg) PostMessageW(g_main, WM_REMOTE, 1, 0);
+    skroty(true); if (nowy) { wolneSkroty(); zapisz(); } g_wycisz = mikrofony(-1) == 1; if (g_wycisz) SetTimer(g_main, 4, 3000, 0); tacka(NIM_ADD); SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, 0, ruch, 0, 0, WINEVENT_OUTOFCONTEXT); if (!bg) PostMessageW(g_main, WM_REMOTE, 1, 0);
     if (!(moduly::wybor() & ~moduly::NARZ)) { static ws nm = APPNAME; ws v = VER; paker_wersja::check(nm.c_str(), "start-menu", u8(v).c_str(), [] { return LCODE[g_lang]; }, true); } // gdy dziala menu albo pasek, o nowej wersji pyta tamten program
     MSG q; while (GetMessageW(&q, 0, 0, 0) > 0) { TranslateMessage(&q); DispatchMessageW(&q); }
     TerminateProcess(GetCurrentProcess(), 0); return 0;

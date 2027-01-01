@@ -1,18 +1,23 @@
-## 0.14.0 (wersja testowa)
+## 0.15.0 (wersja testowa)
 
-Pliki na ikony, głośność programów i szybsze Alt+Tab.
+Nowa część programu: Narzędzia.
 
-- **Upuść plik na ikonie programu**, a otworzy się w tym programie. Przytrzymaj go nad ikoną otwartego programu, a jego okno wysunie się na wierzch. Plik zawsze zostaje na swoim miejscu.
-- **Głośność programów:** w szybkich ustawieniach ustawisz głośność osobno dla każdego programu, wyciszysz go i wybierzesz, przez co ma grać dźwięk, np. głośniki albo słuchawki.
-- **Alt+Tab:** trzymając Alt, wpisz kawałek tytułu, a zostaną tylko pasujące okna. Polskie litery możesz pisać bez ogonków, Backspace cofa. Cyfry 1–9 od razu przełączają na wybrane okno.
+- **Strefy okien**, Win + Ctrl + Z: układa okna obok siebie, sześć układów do wyboru. Możesz też przeciągnąć okno z klawiszem Shift.
+- **Okno na wierzchu**, Win + Ctrl + W.
+- **Tekst z ekranu**, Win + Ctrl + G: zaznacz fragment, a tekst trafi do schowka. Działa bez internetu.
+- **Pipeta**, Win + Ctrl + K: kopiuje kolor spod kursora.
+- **Wycisz mikrofon**, Win + Ctrl + X: wycisza wszystkie mikrofony naraz.
+- **Nie usypiaj**: komputer i ekran nie zasną.
 
-- **Okna w kolorze paska włączają się same** (Windows 11), także po aktualizacji. Wyłączysz je w ustawieniach paska.
-- **Ikony przy zegarze:** poprawione menu pod prawym przyciskiem w programach, które wcześniej go nie pokazywały.
+Po aktualizacji narzędzia są wyłączone. Włączysz je w ustawieniach menu albo paska przyciskiem „Narzędzia by Paker”. Możesz też zainstalować same narzędzia, bez menu i paska.
 
-Files on icons, app volume and a faster Alt+Tab.
+A new part of the program: Tools.
 
-- **Drop a file on a program’s icon** to open it in that program. Hold it over the icon of a running program and its window comes to the front. The file always stays where it was.
-- **App volume:** in quick settings you can set the volume of each program separately, mute it and choose where the sound plays, such as speakers or headphones.
-- **Alt+Tab:** while holding Alt, type part of a title to keep only the matching windows. Accents are optional and Backspace goes back. The digits 1–9 switch to a window right away.
-- **Windows in the bar’s color now turn on by themselves** (Windows 11), also after the update. You can turn them off in the taskbar settings.
-- **Icons next to the clock:** the right-click menu now works in programs that did not show it before.
+- **Window zones**, Win + Ctrl + Z: arranges windows side by side, with six layouts. You can also drag a window while holding Shift.
+- **Window on top**, Win + Ctrl + W.
+- **Text from screen**, Win + Ctrl + G: select an area and its text goes to the clipboard. Works offline.
+- **Color picker**, Win + Ctrl + K: copies the color under the pointer.
+- **Mute microphone**, Win + Ctrl + X: mutes all microphones at once.
+- **Keep awake**: the computer and screen stay on.
+
+After an update the tools are off. Turn them on with the “Tools by Paker” button in the settings of the menu or the taskbar. You can also install the tools alone, without the menu and the taskbar.

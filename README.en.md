@@ -18,6 +18,15 @@
 
 A classic Start menu and a better-looking taskbar in one program. Install both or just one. Offline search, six shared themes, music, weather, calendar and window previews. 14 languages. Test version. It runs as a separate program and does not change system files. When you close it, the regular Windows taskbar returns at once, even after a crash. The “Lightweight” style is for slower computers. It replaces the taskbar on every monitor or only on the main one. Shift + the Windows key opens the regular menu, which returns as soon as you exit.
 
+**Tools** (turned on separately in the installer or in the settings; shortcuts can be changed):
+
+- **Window zones**, Win + Ctrl + Z: arranges windows side by side in one of six layouts. Dragging a window while holding Shift works too.
+- **Window on top**, Win + Ctrl + W.
+- **Text from screen**, Win + Ctrl + G: select an area and its text goes to the clipboard. Windows itself reads it, offline.
+- **Color picker**, Win + Ctrl + K: copies the color under the pointer.
+- **Mute microphone**, Win + Ctrl + X: mutes all microphones at once.
+- **Keep awake**: the computer and screen stay on.
+
 ## 📥 Download
 
 Always the latest version. Free, no account needed.
@@ -127,6 +136,6 @@ Shift + the Windows key or Shift + clicking Start opens the regular system menu.
 - Icons of programs run as administrator may not respond to clicks.
 - There is no processor temperature, because Windows does not provide it without a driver. Disk temperature and wear are shown for NVMe drives.
 
-Known limits: when a window running as administrator is active, the Windows key may open the system menu. The installer is not digitally signed, so Windows may warn about an unknown publisher. Not affiliated with Microsoft, Classic Shell or Open-Shell.
+Known limits: when a window running as administrator is active, the Windows key may open the system menu. The installer is not digitally signed, so Windows may warn about an unknown publisher. Not affiliated with Microsoft.
 
 License: [GPL v3](LICENSE.txt) · [Privacy](PRIVACY.md) · [Components](NOTICE.md)
