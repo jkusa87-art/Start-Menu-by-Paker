@@ -459,13 +459,13 @@ static void bmp(HDC dc, HBITMAP b, int x, int y, int s) {
     double q = min(1.0, min(s / (double)m.bmWidth, s / (double)abs(m.bmHeight))); int w = (int)(m.bmWidth * q), h = (int)(abs(m.bmHeight) * q);
     AlphaBlend(dc, x + (s - w) / 2, y + (s - h) / 2, w, h, d, 0, 0, m.bmWidth, abs(m.bmHeight), f); SelectObject(d, o); DeleteDC(d);
 }
-static COLORREF onAccent(COLORREF c) { return (GetRValue(c) * 299 + GetGValue(c) * 587 + GetBValue(c) * 114) / 1000 > 135 ? RGB(16, 24, 40) : RGB(255, 255, 255); }
+static COLORREF onAccent(COLORREF c) { return (GetRValue(c) * 299 + GetGValue(c) * 587 + GetBValue(c) * 114) / 1000 > 125 ? RGB(16, 24, 40) : RGB(255, 255, 255); }
 static void paintBuf(HWND h, std::function<void(HDC, RECT)> f) {
     PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r); HDC m = CreateCompatibleDC(dc); HBITMAP b = CreateCompatibleBitmap(dc, r.right, r.bottom); HGDIOBJ o = SelectObject(m, b), fo = GetCurrentObject(m, OBJ_FONT);
     f(m, r); BitBlt(dc, 0, 0, r.right, r.bottom, m, 0, 0, SRCCOPY); SelectObject(m, fo); SelectObject(m, o); DeleteObject(b); DeleteDC(m); EndPaint(h, &ps);
 }
 
-static COLORREF accText() { return g_t.dark ? mix(g_t.accent, RGB(255, 255, 255), .55) : mix(g_t.accent, RGB(0, 0, 0), .3); } // kolor akcentu czytelny jako tekst
+static COLORREF accText() { return g_t.dark ? mix(g_t.accent, RGB(255, 255, 255), .55) : mix(g_t.accent, RGB(0, 0, 0), .38); } // kolor akcentu czytelny jako tekst
 static void card(HDC dc, RECT r, int rad, COLORREF c) { rr(dc, r, rad, mix(g_t.line, c, .15)); int b = max(1, S(1)); InflateRect(&r, -b, -b); rr(dc, r, rad - b, c); }
 static void backdrop(HDC dc, RECT r) { // miekki gradient z poswiatami; liczony raz na rozmiar i motyw
     static HBITMAP bm = 0; static int bw, bh, bd = -1; int key = g_t.dark | g_skin << 1 | (int)g_t.accent << 5; int w = r.right, h = r.bottom; HDC m = CreateCompatibleDC(dc);
@@ -1386,7 +1386,7 @@ static int selftest(const ws& out) {
         g_lang = old; for (HFONT h : { f, sb, sm }) DeleteObject(h); ReleaseDC(0, dc); g_k = k; g_tab = 0; t("ustawienia: przyciski osobno", apart); t("ustawienia: wszystko w oknie", inside); t(("ustawienia: napisy sie mieszcza" + wide).c_str(), fits); t("ustawienia: flagi", FindResourceW(g_inst, MAKEINTRESOURCEW(2), RT_RCDATA) != 0); }
     { // motywy: napisy czytelne w kazdym motywie, trybie i kolorze
         auto lum = [](COLORREF c) { auto f = [](double v) { v /= 255; return v <= .04045 ? v / 12.92 : pow((v + .055) / 1.055, 2.4); }; return .2126 * f(GetRValue(c)) + .7152 * f(GetGValue(c)) + .0722 * f(GetBValue(c)); }; auto con = [&](COLORREF a, COLORREF b) { double x = lum(a), y = lum(b); return (max(x, y) + .05) / (min(x, y) + .05); };
-        int a = g_s.skin, b = g_s.color, c = g_s.own, d = g_s.theme; std::string w; for (int s = 1; s < NSKIN; s++) for (int m = 1; m < 3; m++) for (int k = 0; k < 6; k++) { g_s.skin = s; g_s.theme = m; g_s.own = k == 5; g_s.color = k % 5; setTheme(); if (con(g_t.text, g_t.hover) < 7 || con(g_t.dim, g_t.hover) < 4.5 || con(newText(), g_t.hover) < 4.5 || con(accText(), mix(g_t.bg, g_t.accent, m == 2 ? .28 : .12)) < 4.5 || con(onAccent(g_t.accent), g_t.accent) < 4.4) w += " " + std::to_string(s) + "/" + std::to_string(m) + "/" + std::to_string(k); }
+        int a = g_s.skin, b = g_s.color, c = g_s.own, d = g_s.theme; std::string w; for (int s = 0; s < NSKIN; s++) for (int m = 1; m < 3; m++) for (int k = 0; k < (s ? 6 : 5); k++) { g_s.skin = s; g_s.theme = m; g_s.own = k == 5; g_s.color = k % 5; setTheme(); if (con(g_t.text, g_t.hover) < 7 || con(g_t.dim, g_t.hover) < 4.5 || con(newText(), g_t.hover) < 4.5 || con(accText(), mix(g_t.bg, g_t.accent, m == 2 ? .28 : .12)) < 4.5 || con(onAccent(g_t.accent), g_t.accent) < 4.4) w += " " + std::to_string(s) + "/" + std::to_string(m) + "/" + std::to_string(k); }
         g_s.skin = a; g_s.color = b; g_s.own = c; g_s.theme = d; setTheme(); t(("motywy: czytelne napisy" + w).c_str(), w.empty()); }
     { // menu kolowe: kierunek myszy wybiera pozycje, a lista nie ma powtorek
         double c = RAD_SIZE / 2.0; bool ok = radialAt((int)c, (int)c, 8, 1) == -1; for (int n : { 3, 8 }) for (int i = 0; i < n; i++) { double a = 6.283185307179586 * i / n; if (radialAt((int)(c + sin(a) * 150 + .5), (int)(c - cos(a) * 150 + .5), n, 1) != i) ok = false; } t("menu kolowe: kierunki", ok && radialAt(1, 1, 0, 1) == -1);
