@@ -42,7 +42,7 @@ using std::max; using std::min;
 #include "motywy.h"
 typedef std::wstring ws;
 using namespace Gdiplus;
-#define VER L"0.15.1"
+#define VER L"0.15.2"
 
 #ifndef I18N_INC // z tej czesci korzystaja tez Narzedzia, z wlasnymi tekstami i folderem
 #define I18N_INC "i18n.inc"

@@ -45,7 +45,7 @@ using std::min; using std::max;
 #include "moduly.h"
 #include "motywy.h"
 typedef std::wstring ws;
-#define VER L"0.15.1"
+#define VER L"0.15.2"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -425,7 +425,7 @@ static void setTheme() {
     HIGHCONTRASTW hc = { sizeof hc, 0, 0 }; bool con = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON); int sk = con ? 0 : (int)g_s.skin; const Skin& z = SKIN[sk];
     COLORREF ac = sk && g_s.own ? d ? z.ad : z.al : g_s.color == 1 && !sk ? d ? RGB(64, 138, 240) : RGB(29, 111, 216) : ACC[g_s.color]; g_skin = sk;
     if (d) g_t = { RGB(20,27,42), RGB(31,40,58), RGB(243,246,251), RGB(179,191,211), RGB(38,49,71), RGB(38,49,71), ac, true };
-    else g_t = { RGB(255,255,255), RGB(238,241,247), RGB(16,24,40), RGB(75,88,112), RGB(233,241,251), RGB(225,230,238), ac, false };
+    else g_t = { RGB(255,255,255), RGB(238,241,247), RGB(16,24,40), RGB(75,88,112), RGB(255,241,230), RGB(225,230,238), ac, false };
     if (sk) { const COLORREF W = RGB(255, 255, 255); COLORREF x = d ? z.d1 : z.l1; // karta troche jasniejsza od tla motywu, napisy bez zmian
         if (d) { g_t.bg = mix(x, W, .05); g_t.bg2 = mix(x, W, .13); g_t.dim = RGB(190, 198, 212); g_t.hover = mix(g_t.bg, ac, .16); g_t.line = mix(g_t.bg, ac, .3); }
         else { g_t.bg = mix(x, W, .55); g_t.bg2 = mix(x, ac, .08); g_t.dim = RGB(78, 88, 106); g_t.hover = mix(g_t.bg, ac, .13); g_t.line = mix(x, ac, .22); } }
@@ -638,7 +638,7 @@ static Gdiplus::Bitmap* avatar() { // zdjecie konta Windows, jesli jest
     if (GetTokenInformation(t, TokenUser, u, sizeof u, &n)) { LPWSTR sid = 0; if (ConvertSidToStringSidW(((TOKEN_USER*)u)->User.Sid, &sid)) { wchar_t p[MAX_PATH]; DWORD z = sizeof p; if (!RegGetValueW(HKEY_LOCAL_MACHINE, (ws(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AccountPicture\\Users\\") + sid).c_str(), L"Image96", RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, 0, p, &z)) { auto* x = new Gdiplus::Bitmap(p); if (x->GetLastStatus() == Gdiplus::Ok && x->GetWidth()) b = x; else delete x; } LocalFree(sid); } }
     CloseHandle(t); return b;
 }
-static COLORREF newText() { return g_t.dark ? RGB(255, 176, 96) : g_skin ? RGB(158, 64, 0) : RGB(178, 74, 0); } // pomarancz czytelny jako tekst
+static COLORREF newText() { return g_t.dark ? RGB(253, 186, 116) : g_skin ? RGB(158, 64, 0) : RGB(154, 52, 18); } // pomarancz czytelny jako tekst
 static void selRow(HDC dc, RECT q, COLORREF c) { rr(dc, q, S(8), c); RECT b = { q.left + S(1), (q.top + q.bottom) / 2 - S(8), q.left + S(4), (q.top + q.bottom) / 2 + S(8) }; rr(dc, b, S(1.5), g_t.accent); }
 static ws cmdIcon(const ws& c) { if (c.compare(0, 9, L"search-ms") == 0) return L"res:shell32.dll|22"; if (c.compare(0, 12, L"ms-settings:") == 0 || c == L"windowsdefender:") return SETICON; wchar_t b[MAX_PATH]; if (SearchPathW(0, c.c_str(), L".exe", MAX_PATH, b, 0)) return b; return PathFileExistsW(c.c_str()) ? c : L"res:shell32.dll|24"; }
 static void paintMenu(HDC dc, RECT rc) {
@@ -1014,7 +1014,7 @@ static void paintSet(HDC dc, RECT rc) {
     for (size_t i = 0; i < g_ctl.size(); i++) {
         auto& c = g_ctl[i]; if (c.o == O_AD) continue;
         if (c.o == O_OK) { if (g_foc == (int)i) { RECT z = c.r; InflateRect(&z, S(2), S(2)); rr(dc, z, S(10), g_t.text); } rr(dc, c.r, S(8), g_t.accent); text(dc, L"OK", c.r, onAccent(g_t.accent), sb, DT_CENTER); continue; }
-        if (c.o == O_FEED) { ws v = T(L"Prześlij uwagi", L"Send feedback"); COLORREF q = g_t.dark ? RGB(255, 176, 96) : RGB(178, 74, 0); text(dc, v, c.r, q, f, DT_RIGHT); if (g_foc == (int)i) { int w = textW(dc, v, f); fill(dc, { c.r.right - w, c.r.bottom - S(4), c.r.right, c.r.bottom - S(4) + max(1, S(1.5)) }, q); } continue; }
+        if (c.o == O_FEED) { ws v = T(L"Prześlij uwagi", L"Send feedback"); COLORREF q = g_t.dark ? RGB(253, 186, 116) : RGB(154, 52, 18); text(dc, v, c.r, q, f, DT_RIGHT); if (g_foc == (int)i) { int w = textW(dc, v, f); fill(dc, { c.r.right - w, c.r.bottom - S(4), c.r.right, c.r.bottom - S(4) + max(1, S(1.5)) }, q); } continue; }
         if (g_foc == (int)i) { RECT z = c.r; InflateRect(&z, S(2), S(2)); rr(dc, z, S(7), g_t.text); }
         if (c.o == O_HELP) { rr(dc, c.r, S(9), g_t.line); RECT z = c.r; int b1 = max(1, S(1)); InflateRect(&z, -b1, -b1); rr(dc, z, S(8), g_t.bg); text(dc, T(L"Jak to działa", L"How it works"), c.r, g_t.text, sb, DT_CENTER); continue; }
         if (c.o == O_BAR || c.o == O_NARZ) { bool on = moduly::wlaczony(c.o == O_BAR ? moduly::PASEK : moduly::NARZ); int b1 = max(1, S(1)), d = S(16); rr(dc, c.r, S(9), on ? g_t.accent : g_t.line); RECT z = c.r; InflateRect(&z, -b1, -b1); rr(dc, z, S(8), on ? mix(g_t.bg, g_t.accent, g_t.dark ? .28 : .12) : g_t.bg); // drugi program: Pasek Zadan
