@@ -42,7 +42,14 @@ using std::max; using std::min;
 #include "motywy.h"
 typedef std::wstring ws;
 using namespace Gdiplus;
-#define VER L"0.14.0"
+#define VER L"0.15.0"
+
+#ifndef I18N_INC // z tej czesci korzystaja tez Narzedzia, z wlasnymi tekstami i folderem
+#define I18N_INC "i18n.inc"
+#endif
+#ifndef FOLDER_DANYCH
+#define FOLDER_DANYCH L"\\Paker\\Taskbar"
+#endif
 
 // ---------- jezyki ----------
 enum { L_PL, L_EN, NLANG = 14 };
@@ -50,7 +57,7 @@ static int g_lang = L_EN;
 static const wchar_t* LNAME[NLANG] = { L"Polski", L"English", L"Deutsch", L"Français", L"Español", L"Italiano", L"Português", L"Nederlands", L"Čeština", L"Slovenčina", L"Українська", L"Русский", L"Türkçe", L"中文" };
 static const char* LCODE[NLANG] = { "pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh" };
 static const wchar_t* const TR[][NLANG] = {
-#include "i18n.inc"
+#include I18N_INC
 };
 static const wchar_t* T(const wchar_t* pl) { // klucz: tekst polski; brak tlumaczenia = angielski
     static std::map<ws, int> m;
@@ -71,7 +78,7 @@ static ws known(REFKNOWNFOLDERID id) { PWSTR p = 0; ws r; if (SUCCEEDED(SHGetKno
 static std::string u8(const ws& s) { int n = WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), 0, 0, 0, 0); std::string r(n, 0); if (n) WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), &r[0], n, 0, 0); return r; }
 static ws u16(const std::string& s) { int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), 0, 0); ws r(n, 0); if (n) MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), &r[0], n); return r; }
 static ws urlEnc(const ws& s) { ws r; wchar_t b[8]; for (unsigned char c : u8(s)) { if (c < 128 && isalnum(c)) r += c; else { swprintf(b, 8, L"%%%02X", c); r += b; } } return r; }
-static ws dataDir() { ws d = known(FOLDERID_RoamingAppData) + L"\\Paker\\Taskbar"; SHCreateDirectoryExW(0, d.c_str(), 0); return d; }
+static ws dataDir() { ws d = known(FOLDERID_RoamingAppData) + FOLDER_DANYCH; SHCreateDirectoryExW(0, d.c_str(), 0); return d; }
 static bool readFile(const ws& p, std::string& d, DWORD cap = 4000000) {
     HANDLE h = CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (h == INVALID_HANDLE_VALUE) return false;
     DWORD z = GetFileSize(h, 0), g = 0; bool ok = z <= cap; if (ok) { d.assign(z, 0); ok = !z || ReadFile(h, &d[0], z, &g, 0); d.resize(ok ? g : 0); } CloseHandle(h); return ok;

@@ -45,7 +45,7 @@ using std::min; using std::max;
 #include "moduly.h"
 #include "motywy.h"
 typedef std::wstring ws;
-#define VER L"0.14.0"
+#define VER L"0.15.0"
 
 // ---------- jezyk ----------
 enum { L_PL, L_EN, L_DE, NLANG = 14 }; // dalej jak w tools/teksty.txt; brak jezyka = angielski
@@ -961,13 +961,13 @@ static void loadAd() { // jeden program na otwarcie ustawien, bez animacji
         auto* r = new AdRes{ {}, 0 }; if (!v.empty()) { r->ad = v[turn % v.size()]; std::string p; if (!r->ad.icon.empty() && download(L"/" + u16(r->ad.icon), 200000, p)) if (IStream* s = SHCreateMemStream((const BYTE*)p.data(), (UINT)p.size())) { std::unique_ptr<Gdiplus::Bitmap> b(Gdiplus::Bitmap::FromStream(s)); if (b && b->GetLastStatus() == Gdiplus::Ok && b->GetWidth() <= 1024 && b->GetHeight() <= 1024) r->pic = b->Clone(0, 0, b->GetWidth(), b->GetHeight(), PixelFormat32bppARGB); s->Release(); } }
         CoUninitialize(); if (!PostMessageW(g_main, WM_AD, 0, (LPARAM)r)) { delete r->pic; delete r; } }).detach();
 }
-struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 758, NCH = 5; enum { O_THEMEROW = 1, O_PLACE = 100, O_PWR = 250, O_AD = 300, O_FEED = 400, O_HELP = 450, O_BAR = 460, O_SKIN = 640, O_COL = 650, O_OK = 500, O_TAB = 600, O_THEME = 610, O_LNG = 620 }; static int g_tab = 0; // 0 = Ustawienia (tryb i jezyk), 1 = Ustawienia programu
+struct Ctl { RECT r; int o, v; }; static std::vector<Ctl> g_ctl; static double g_sk = 1; static int g_foc = -1; static const int SW_ = 550, SH_ = 758, NCH = 5; enum { O_THEMEROW = 1, O_PLACE = 100, O_PWR = 250, O_AD = 300, O_FEED = 400, O_HELP = 450, O_BAR = 460, O_NARZ = 470, O_SKIN = 640, O_COL = 650, O_OK = 500, O_TAB = 600, O_THEME = 610, O_LNG = 620 }; static int g_tab = 0; // 0 = Ustawienia (tryb i jezyk), 1 = Ustawienia programu
 static void setLayout() {
     double k = g_k; g_k = g_sk; g_ctl.clear(); auto& o = opts(); for (int i = 0; i < 3; i++) g_ctl.push_back({ { S(12 + i * 175.5), S(70), S(186 + i * 175.5), S(106) }, O_TAB, i == 0 ? 0 : 3 - i }); // Ustawienia, Wyglad, Ustawienia programu
     if (!g_tab) {
         for (int i = 0; i < 3; i++) g_ctl.push_back({ { S(24 + i * 168), S(124), S(186 + i * 168), S(164) }, O_THEME, i });
         for (int i = 0; i <= NLANG; i++) g_ctl.push_back({ { S(24 + i % 2 * 252), S(204 + i / 2 * 41), S(270 + i % 2 * 252), S(240 + i / 2 * 41) }, O_LNG, i });
-        g_ctl.push_back({ { S(322), S(536), S(522), S(562) }, O_FEED, 0 }); g_ctl.push_back({ { S(24), S(576), S(270), S(612) }, O_BAR, 0 }); g_ctl.push_back({ { S(276), S(576), S(522), S(612) }, O_HELP, 0 });
+        g_ctl.push_back({ { S(322), S(536), S(522), S(562) }, O_FEED, 0 }); g_ctl.push_back({ { S(24), S(576), S(270), S(612) }, O_BAR, 0 }); g_ctl.push_back({ { S(276), S(576), S(522), S(612) }, O_HELP, 0 }); g_ctl.push_back({ { S(24), S(SH_ - 96), S(270), S(SH_ - 60) }, O_NARZ, 0 });
     } else if (g_tab == 2) {
         for (int i = 0; i < NSKIN; i++) g_ctl.push_back({ { S(24 + i % 3 * 168), S(150 + i / 3 * 122), S(186 + i % 3 * 168), S(262 + i / 3 * 122) }, O_SKIN, i });
         for (int i = 0; i < (g_s.skin ? 6 : 5); i++) g_ctl.push_back({ { S(24 + i * 54), S(430), S(66 + i * 54), S(472) }, O_COL, i }); // szosty: kolor motywu
@@ -1017,9 +1017,9 @@ static void paintSet(HDC dc, RECT rc) {
         if (c.o == O_FEED) { ws v = T(L"Prześlij uwagi", L"Send feedback"); COLORREF q = g_t.dark ? RGB(255, 176, 96) : RGB(178, 74, 0); text(dc, v, c.r, q, f, DT_RIGHT); if (g_foc == (int)i) { int w = textW(dc, v, f); fill(dc, { c.r.right - w, c.r.bottom - S(4), c.r.right, c.r.bottom - S(4) + max(1, S(1.5)) }, q); } continue; }
         if (g_foc == (int)i) { RECT z = c.r; InflateRect(&z, S(2), S(2)); rr(dc, z, S(7), g_t.text); }
         if (c.o == O_HELP) { rr(dc, c.r, S(9), g_t.line); RECT z = c.r; int b1 = max(1, S(1)); InflateRect(&z, -b1, -b1); rr(dc, z, S(8), g_t.bg); text(dc, T(L"Jak to działa", L"How it works"), c.r, g_t.text, sb, DT_CENTER); continue; }
-        if (c.o == O_BAR) { bool on = moduly::wlaczony(moduly::PASEK); int b1 = max(1, S(1)), d = S(16); rr(dc, c.r, S(9), on ? g_t.accent : g_t.line); RECT z = c.r; InflateRect(&z, -b1, -b1); rr(dc, z, S(8), on ? mix(g_t.bg, g_t.accent, g_t.dark ? .28 : .12) : g_t.bg); // drugi program: Pasek Zadan
+        if (c.o == O_BAR || c.o == O_NARZ) { bool on = moduly::wlaczony(c.o == O_BAR ? moduly::PASEK : moduly::NARZ); int b1 = max(1, S(1)), d = S(16); rr(dc, c.r, S(9), on ? g_t.accent : g_t.line); RECT z = c.r; InflateRect(&z, -b1, -b1); rr(dc, z, S(8), on ? mix(g_t.bg, g_t.accent, g_t.dark ? .28 : .12) : g_t.bg); // drugi program: Pasek Zadan
             int x = c.r.left + S(12), y = (c.r.top + c.r.bottom - d) / 2; Gdiplus::Pen p(Gdiplus::Color(GetRValue(g_t.text), GetGValue(g_t.text), GetBValue(g_t.text)), (float)max(1.2, 1.5 * g_k)); gp.DrawRectangle(&p, x, y, d, d); if (on) { gp.DrawLine(&p, x + d * 2 / 10, y + d / 2, x + d * 4 / 10, y + d * 7 / 10); gp.DrawLine(&p, x + d * 4 / 10, y + d * 7 / 10, x + d * 8 / 10, y + d * 3 / 10); }
-            ws t = T(L"Pasek Zadań by Paker", L"Taskbar by Paker"); RECT q = { x + d + S(8), c.r.top, c.r.right - S(6), c.r.bottom }; text(dc, t, q, g_t.text, textW(dc, t, sb) > q.right - q.left ? s : sb); continue; }
+            ws t = c.o == O_BAR ? T(L"Pasek Zadań by Paker", L"Taskbar by Paker") : T(L"Narzędzia by Paker", L"Tools by Paker"); RECT q = { x + d + S(8), c.r.top, c.r.right - S(6), c.r.bottom }; text(dc, t, q, g_t.text, textW(dc, t, sb) > q.right - q.left ? s : sb); continue; }
         if (c.o == O_SKIN) { skinTile(dc, gp, c, sb, s); continue; }
         if (c.o == O_COL) { bool on = c.v == 5 ? g_s.own != 0 : g_s.color == c.v && !(g_s.skin && g_s.own); COLORREF q = c.v == 5 ? g_t.dark ? SKIN[g_s.skin].ad : SKIN[g_s.skin].al : c.v == 1 && !g_s.skin ? g_t.dark ? RGB(64, 138, 240) : RGB(29, 111, 216) : ACC[c.v]; RECT z = c.r;
             if (on) { rr(dc, z, S(21), g_t.text); InflateRect(&z, -S(2), -S(2)); rr(dc, z, S(19), g_t.bg); } z = c.r; InflateRect(&z, -S(4), -S(4)); rr(dc, z, S(17), q); if (on) { int cx = (z.left + z.right) / 2, cy = (z.top + z.bottom) / 2; lines(dc, { { cx - S(6), cy }, { cx - S(2), cy + S(4) }, { cx + S(6), cy - S(5) } }, onAccent(q), 2.4); } continue; }
@@ -1064,6 +1064,7 @@ static void press(int i) {
     if (c.o == O_LNG) { g_s.lang = c.v; setLang(); saveCfg(); wspolneDaj(); SetWindowTextW(g_set, APPNAME); tray(NIM_MODIFY); InvalidateRect(g_set, 0, 0); return; }
     if (c.o == O_PWR) { pickPower(c); return; }
     if (c.o == O_BAR) { moduly::przelacz(moduly::PASEK); InvalidateRect(g_set, 0, 0); return; }
+    if (c.o == O_NARZ) { moduly::narzedzia(); InvalidateRect(g_set, 0, 0); return; } // wlacza i otwiera okno narzedzi
     if (c.o == O_OK) { DestroyWindow(g_set); return; } // zmiany są już zapisane
     if (c.o == O_FEED) { feedback(); return; }
     if (c.o == O_HELP) { run(L"https://pakersoft.com/pomoc/?app=start-menu&lang=" + u16(LCODE[g_lang]) + (g_t.dark ? L"&theme=dark" : L"&theme=light")); return; } // instrukcja programu

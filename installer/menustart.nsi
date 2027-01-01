@@ -5,6 +5,7 @@ ManifestDPIAware true
 !define APPNAME "Menu Start i Pasek Zadań by Paker"
 !define EXE "MenuStart.exe"
 !define BAREXE "PasekZadan.exe"
+!define TOOLEXE "Narzedzia.exe"
 !define WYBORKEY "Software\Paker\MenuPasek"
 !define OLDBARKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerTaskbar"
 !ifndef VERSION
@@ -335,23 +336,27 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APPNAME}.lnk"
   !insertmacro PakerUsunSkroty "$INSTDIR\${EXE}" all
   !insertmacro PakerUsunSkroty "$INSTDIR\${BAREXE}" all
+  !insertmacro PakerUsunSkroty "$INSTDIR\${TOOLEXE}" all
   ${un.GetFileName} "$INSTDIR" $0
   ${If} $0 == "Menu Start by Paker"
     RMDir /r "$INSTDIR"
   ${Else}
     Delete "$INSTDIR\${EXE}"
     Delete "$INSTDIR\${BAREXE}"
+    Delete "$INSTDIR\${TOOLEXE}"
     Delete "$INSTDIR\Odinstaluj.exe"
     RMDir "$INSTDIR"
   ${EndIf}
   DeleteRegKey HKLM "${UNINSTKEY}"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "PakerMenuStart"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "PakerTaskbar"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "PakerTools"
   ; aktualizacja i ciche odinstalowanie nie ruszają danych
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(M_DATA)" /SD IDNO IDNO dane_zostaja
   SetShellVarContext current
   RMDir /r "$APPDATA\Paker\MenuStart"
   RMDir /r "$APPDATA\Paker\Taskbar"
+  RMDir /r "$APPDATA\Paker\Tools"
   RMDir "$APPDATA\Paker"
   dane_zostaja:
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'

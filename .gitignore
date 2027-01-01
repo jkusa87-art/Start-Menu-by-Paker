@@ -2,3 +2,4 @@ dist/
 win/
 __pycache__/
 src/i18n.inc
+narzedzia/src/i18n.inc

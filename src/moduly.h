@@ -1,4 +1,4 @@
-// Menu Start i Pasek Zadan: wybor, ktory z dwoch programow dziala. Oba pliki sa zawsze w folderze programu,
+// Menu Start i Pasek Zadan: wybor, ktore z trzech programow dzialaja: menu, pasek, narzedzia. Wszystkie pliki sa zawsze w folderze programu,
 // kazdy pracuje jako osobny proces, wiec awaria jednego nie zatrzymuje drugiego.
 // HKLM\Software\Paker\MenuPasek zapisuje instalator (Wybor + Znacznik), HKCU - ustawienia uzytkownika.
 // Nowy Znacznik oznacza, ze ktos wybral cos w instalatorze pozniej niz w ustawieniach.
@@ -9,18 +9,18 @@
 #include <cstdlib>
 #include <string>
 namespace moduly {
-enum { MENU = 1, PASEK = 2 };
+enum { MENU = 1, PASEK = 2, NARZ = 4, WSZYSTKIE = 7 };
 static const wchar_t *const KLUCZ = L"Software\\Paker\\MenuPasek", *const START = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-inline const wchar_t* plik(int m) { return m == MENU ? L"MenuStart.exe" : L"PasekZadan.exe"; }
-inline const wchar_t* wpis(int m) { return m == MENU ? L"PakerMenuStart" : L"PakerTaskbar"; }
-inline HWND okno(int m) { return FindWindowW(m == MENU ? L"PakerMenuMain" : L"PakerTaskbarMain", 0); }
+inline const wchar_t* plik(int m) { return m == MENU ? L"MenuStart.exe" : m == PASEK ? L"PasekZadan.exe" : L"Narzedzia.exe"; }
+inline const wchar_t* wpis(int m) { return m == MENU ? L"PakerMenuStart" : m == PASEK ? L"PakerTaskbar" : L"PakerTools"; }
+inline HWND okno(int m) { return FindWindowW(m == MENU ? L"PakerMenuMain" : m == PASEK ? L"PakerTaskbarMain" : L"PakerToolsMain", 0); }
 inline std::wstring sciezka(int m) { wchar_t e[MAX_PATH] = L""; GetModuleFileNameW(0, e, MAX_PATH); std::wstring s = e; size_t p = s.rfind(L'\\'); return (p == std::wstring::npos ? L"" : s.substr(0, p + 1)) + plik(m); }
 inline bool jest(const std::wstring& p) { DWORD a = GetFileAttributesW(p.c_str()); return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY); }
 inline DWORD liczba(HKEY r, const wchar_t* n) { DWORD v = 0, z = sizeof v; return RegGetValueW(r, KLUCZ, n, RRF_RT_REG_DWORD, 0, &v, &z) ? 0 : v; }
 inline std::wstring tekst(HKEY r, const wchar_t* k, const wchar_t* n) { wchar_t b[600] = L""; DWORD z = sizeof b; return RegGetValueW(r, k, n, RRF_RT_REG_SZ, 0, b, &z) ? L"" : b; }
 inline void zapisz(int w) { DWORD v = (DWORD)w; RegSetKeyValueW(HKEY_CURRENT_USER, KLUCZ, L"Wybor", REG_DWORD, &v, sizeof v); }
 inline int wybor() {
-    std::wstring z = tekst(HKEY_LOCAL_MACHINE, KLUCZ, L"Znacznik"); int w = (int)liczba(HKEY_CURRENT_USER, L"Wybor") & 3, i = (int)liczba(HKEY_LOCAL_MACHINE, L"Wybor") & 3;
+    std::wstring z = tekst(HKEY_LOCAL_MACHINE, KLUCZ, L"Znacznik"); int w = (int)liczba(HKEY_CURRENT_USER, L"Wybor") & WSZYSTKIE, i = (int)liczba(HKEY_LOCAL_MACHINE, L"Wybor") & WSZYSTKIE;
     if (i && z != tekst(HKEY_CURRENT_USER, KLUCZ, L"Znacznik")) { zapisz(w = i); RegSetKeyValueW(HKEY_CURRENT_USER, KLUCZ, L"Znacznik", REG_SZ, z.c_str(), (DWORD)(z.size() + 1) * 2); }
     return w ? w : i ? i : 3;
 }
@@ -32,15 +32,18 @@ inline void autostart(int m, bool on) {
 }
 // Na poczatku programu; false = ten program jest wylaczony i ma sie zakonczyc. tlo: start z Windows, polecenie: np. /settings
 inline bool start(int ja, bool tlo, bool polecenie) {
-    int inny = ja ^ 3, w = wybor(); bool para = jest(sciezka(inny));
-    if (!(w & ja) && para) { autostart(ja, false); if (!tlo) uruchom(inny, polecenie ? L"/settings" : L""); return false; }
-    if (!para) return true;
-    if (!(w & inny)) { autostart(inny, false); return true; }
-    std::wstring v = tekst(HKEY_CURRENT_USER, START, wpis(inny)); // po polaczeniu programow dawny wpis wskazuje stary folder
-    if (!v.empty() && v.find(sciezka(inny)) == std::wstring::npos) autostart(inny, true);
-    if (!tlo && !polecenie && !okno(inny)) uruchom(inny, L"/background");
+    int w = wybor(), pierwszy = 0; for (int m : { MENU, PASEK, NARZ }) if (!pierwszy && m != ja && (w & m) && jest(sciezka(m))) pierwszy = m;
+    if (!(w & ja) && pierwszy) { autostart(ja, false); if (!tlo) uruchom(pierwszy, polecenie ? L"/settings" : L""); return false; } // pierwszy uruchomi pozostale
+    for (int m : { MENU, PASEK, NARZ }) {
+        if (m == ja || !jest(sciezka(m))) continue;
+        if (!(w & m)) { autostart(m, false); continue; }
+        std::wstring v = tekst(HKEY_CURRENT_USER, START, wpis(m)); // po polaczeniu programow dawny wpis wskazuje stary folder
+        if (!v.empty() && v.find(sciezka(m)) == std::wstring::npos) autostart(m, true);
+        if (!tlo && !polecenie && !okno(m)) uruchom(m, L"/background");
+    }
     return true;
 }
+inline void narzedzia() { if (!wlaczony(NARZ)) { zapisz(wybor() | NARZ); autostart(NARZ, true); } uruchom(NARZ, L"/settings"); } // przycisk w ustawieniach: wlacza, jesli trzeba, i otwiera okno narzedzi
 inline void przelacz(int inny) { // przycisk w ustawieniach drugiego programu
     int w = wybor() ^ inny; if (!w) return;
     zapisz(w); autostart(inny, (w & inny) != 0); uruchom(inny, w & inny ? L"/background" : L"/exit");
@@ -69,5 +72,5 @@ inline Wspolne wspolne() {
     Wspolne m; bool jm = zPliku(L"MenuStart", m), jp = zPliku(L"Taskbar", w); if (!w.tryb) w.tryb = m.tryb; if (!w.jezyk) w.jezyk = m.jezyk; if (!jp && jm) w.kolor = 1;
     w = popraw(w); zapiszWspolne(w); return w;
 }
-inline void oglos(int ja, const Wspolne& w) { if (w != wspolne()) { zapiszWspolne(w); if (HWND o = okno(ja ^ 3)) PostMessageW(o, komunikat(), 0, 0); } }
+inline void oglos(int ja, const Wspolne& w) { if (w != wspolne()) { zapiszWspolne(w); for (int m : { MENU, PASEK, NARZ }) if (m != ja) if (HWND o = okno(m)) PostMessageW(o, komunikat(), 0, 0); } }
 }

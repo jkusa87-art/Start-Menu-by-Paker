@@ -1,10 +1,12 @@
-﻿; Wybór: samo menu (1), sam pasek (2) czy oba (3). Oba pliki instalują się zawsze, wybór mówi, który program działa.
-; Parametr /MODULY=menu|pasek|oba ustawia wybór także przy cichej instalacji.
+﻿; Wybór: menu (1), pasek (2) i narzędzia (4), można je łączyć; 7 = wszystko. Pliki instalują się zawsze, wybór mówi, który program działa.
+; Parametr /MODULY=menu|pasek|oba|narzedzia|wszystko ustawia wybór także przy cichej instalacji.
 Var Wybor
 Var WyborNowy ; 1 = wybór z tej instalacji ma pierwszeństwo przed ustawieniami użytkownika
 Var WMenu
 Var WPasek
 Var WOba
+Var WTylko
+Var WNarz
 
 ; Osobny pasek z dawnego folderu: samo zabicie procesu i strażnika zostawiłoby schowany pasek Windows.
 Function StaryZamknij
@@ -17,6 +19,12 @@ Function StaryZamknij
 FunctionEnd
 
 !macro ZamknijProgramy
+  ${If} ${FileExists} "$INSTDIR\${TOOLEXE}"
+    nsExec::Exec '"$INSTDIR\${TOOLEXE}" /exit'
+    Pop $R9
+  ${EndIf}
+  nsExec::Exec 'taskkill /im "${TOOLEXE}" /f'
+  Pop $R9
   ${If} ${FileExists} "$INSTDIR\${BAREXE}"
     nsExec::Exec '"$INSTDIR\${BAREXE}" /exit'
     Pop $R9
@@ -33,7 +41,7 @@ FunctionEnd
   Sleep 400
 !macroend
 
-; Kolejno: parametr, ostatni wybór, programy zainstalowane wcześniej osobno, a na nowym komputerze oba.
+; Kolejno: parametr, ostatni wybór, programy zainstalowane wcześniej osobno, a na nowym komputerze wszystkie.
 Function WyborUstal
   StrCpy $Wybor 0
   StrCpy $WyborNowy 0
@@ -60,9 +68,9 @@ Function WyborUstal
     ${EndIf}
   ${EndIf}
   ${If} $Wybor = 0
-    StrCpy $Wybor 3
+    StrCpy $Wybor 7
     ${IfNot} ${AtLeastBuild} 22000 ; menu jest dla Windows 11
-      StrCpy $Wybor 2
+      StrCpy $Wybor 6
     ${EndIf}
   ${EndIf}
   ${GetParameters} $R0
@@ -78,6 +86,12 @@ Function WyborUstal
     ${ElseIf} $R1 == "oba"
       StrCpy $Wybor 3
       StrCpy $WyborNowy 1
+    ${ElseIf} $R1 == "narzedzia"
+      StrCpy $Wybor 4
+      StrCpy $WyborNowy 1
+    ${ElseIf} $R1 == "wszystko"
+      StrCpy $Wybor 7
+      StrCpy $WyborNowy 1
     ${EndIf}
   ${EndIf}
   ClearErrors
@@ -87,22 +101,51 @@ Function WyborPageShow
   !insertmacro MUI_HEADER_TEXT "$(W_TYTUL)" "$(W_OPIS)"
   nsDialogs::Create 1018
   Pop $0
-  ${NSD_CreateFirstRadioButton} 0 14u 100% 16u "$(W_OBA)"
+  ${NSD_CreateFirstRadioButton} 0 6u 100% 14u "$(W_OBA)"
   Pop $WOba
-  ${NSD_CreateAdditionalRadioButton} 0 38u 100% 16u "$(W_MENU)"
+  ${NSD_CreateAdditionalRadioButton} 0 24u 100% 14u "$(W_MENU)"
   Pop $WMenu
-  ${NSD_CreateAdditionalRadioButton} 0 62u 100% 16u "$(W_PASEK)"
+  ${NSD_CreateAdditionalRadioButton} 0 42u 100% 14u "$(W_PASEK)"
   Pop $WPasek
-  ${If} $Wybor = 1
+  ${NSD_CreateAdditionalRadioButton} 0 60u 100% 14u "$(W_TYLKO)"
+  Pop $WTylko
+  ${NSD_CreateCheckbox} 0 86u 100% 14u "$(W_NARZ)"
+  Pop $WNarz
+  ${NSD_OnClick} $WOba WyborKlik
+  ${NSD_OnClick} $WMenu WyborKlik
+  ${NSD_OnClick} $WPasek WyborKlik
+  ${NSD_OnClick} $WTylko WyborKlik
+  IntOp $0 $Wybor & 3
+  ${If} $0 = 1
     ${NSD_Check} $WMenu
-  ${ElseIf} $Wybor = 2
+  ${ElseIf} $0 = 2
     ${NSD_Check} $WPasek
-  ${Else}
+  ${ElseIf} $0 = 3
     ${NSD_Check} $WOba
+  ${Else}
+    ${NSD_Check} $WTylko
   ${EndIf}
-  ${NSD_CreateLabel} 0 92u 100% 24u "$(W_OPIS)"
+  IntOp $0 $Wybor & 4
+  ${If} $0 <> 0
+    ${NSD_Check} $WNarz
+  ${EndIf}
+  Push 0
+  Call WyborKlik
+  ${NSD_CreateLabel} 0 110u 100% 20u "$(W_OPIS)"
   Pop $0
   nsDialogs::Show
+FunctionEnd
+
+; „Tylko narzędzia” zaznacza i blokuje pole narzędzi
+Function WyborKlik
+  Pop $0
+  ${NSD_GetState} $WTylko $0
+  ${If} $0 = ${BST_CHECKED}
+    ${NSD_Check} $WNarz
+    EnableWindow $WNarz 0
+  ${Else}
+    EnableWindow $WNarz 1
+  ${EndIf}
 FunctionEnd
 
 Function WyborPageLeave
@@ -114,6 +157,14 @@ Function WyborPageLeave
   ${NSD_GetState} $WPasek $0
   ${If} $0 = ${BST_CHECKED}
     StrCpy $Wybor 2
+  ${EndIf}
+  ${NSD_GetState} $WTylko $0
+  ${If} $0 = ${BST_CHECKED}
+    StrCpy $Wybor 4
+  ${EndIf}
+  ${NSD_GetState} $WNarz $0
+  ${If} $0 = ${BST_CHECKED}
+    IntOp $Wybor $Wybor | 4
   ${EndIf}
   StrCpy $WyborNowy 1
 FunctionEnd
