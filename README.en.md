@@ -25,7 +25,9 @@ A classic Start menu and a better-looking taskbar in one program. Install both o
 - **Text from screen**, Win + Ctrl + G: select an area and its text goes to the clipboard. Windows itself reads it, offline.
 - **Color picker**, Win + Ctrl + K: copies the color under the pointer.
 - **Mute microphone**, Win + Ctrl + X: mutes all microphones at once.
+- **Switch speaker**, Win + Ctrl + H: moves the sound to the next connected device, for example from speakers to headphones.
 - **Keep awake**: the computer and screen stay on.
+- **Screen corners** (off by default): holding the pointer in a corner shows the desktop, opens the Start menu, shows all windows or locks the computer. Corners are off in full-screen games and videos.
 
 ## 📥 Download
 

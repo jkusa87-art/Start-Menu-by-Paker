@@ -105,18 +105,12 @@ static void briWrite(Wmi& w, int v) {
 // ---------- glosnosc programow i wybor glosnika ----------
 static ws exeOf(DWORD pid);
 struct MixApp { ws key, exe; int vol = 0; bool mut = false; bool operator==(const MixApp& o) const { return key == o.key && vol == o.vol && mut == o.mut; } }; // key: sciezka programu malymi literami albo "#sys" (dzwieki systemu)
-struct MixOut { ws id, name; bool def = false; bool operator==(const MixOut& o) const { return id == o.id && name == o.name && def == o.def; } };
+#include "glosnik.h"
 struct Mix { std::vector<MixApp> apps; std::vector<MixOut> outs; bool operator==(const Mix& o) const { return apps == o.apps && outs == o.outs; } };
 struct MixCmd { ws key; int vol; }; // vol: 0-100, -1 = wycisz albo przywroc
 static Mix g_mix; static std::vector<MixCmd> g_mixCmd; static ws g_outCmd; static std::atomic<bool> g_mixOn{ false }; // g_mix, g_mixCmd i g_outCmd pod g_mm
 static void mixAdd(std::vector<MixApp>& v, const MixApp& a) { for (auto& o : v) if (o.key == a.key) { o.vol = max(o.vol, a.vol); o.mut = o.mut && a.mut; return; } v.push_back(a); } // kilka sesji jednego programu to jeden suwak
 static void mixSort(std::vector<MixApp>& v) { std::sort(v.begin(), v.end(), [](const MixApp& a, const MixApp& b) { bool x = a.key == L"#sys", y = b.key == L"#sys"; if (x != y) return y; ws p = PathFindFileNameW(a.key.c_str()), q = PathFindFileNameW(b.key.c_str()); return p != q ? p < q : a.key < b.key; }); }
-static void outSet(IMMDeviceEnumerator* en, const ws& id) { // to samo wywolanie, z ktorego korzystaja ustawienia dzwieku Windows; nie jest opisane w dokumentacji
-    static const CLSID C = { 0x870af99c, 0x171d, 0x4f9e, { 0xaf, 0x0d, 0xe6, 0x3d, 0xf4, 0x0c, 0x2b, 0xc9 } }; static const IID I = { 0xf8679f50, 0x850a, 0x41cf, { 0x9c, 0x72, 0x43, 0x0f, 0x29, 0x02, 0x90, 0xc8 } };
-    auto cur = [&](ERole r) { ws s; IMMDevice* d = 0; LPWSTR w = 0; if (SUCCEEDED(en->GetDefaultAudioEndpoint(eRender, r, &d)) && SUCCEEDED(d->GetId(&w))) s = w; CoTaskMemFree(w); if (d) d->Release(); return s; }; bool calls = cur(eConsole) == cur(eCommunications); // osobne urzadzenie do rozmow zostaje bez zmian
-    void* p = 0; if (FAILED(CoCreateInstance(C, 0, CLSCTX_ALL, I, &p)) || !p) return;
-    typedef HRESULT(STDMETHODCALLTYPE FnD)(void*, PCWSTR, ERole); for (ERole r : { eConsole, eMultimedia, eCommunications }) if (r != eCommunications || calls) vcall<FnD>(p, 13, id.c_str(), r); rel(p);
-}
 static Mix mixRead(IMMDeviceEnumerator* en, const std::vector<MixCmd>& cmd) { // wykonuje polecenia i zwraca stan po zmianie
     Mix m; IMMDevice* d = 0; LPWSTR w = 0; ws def; if (!en || FAILED(en->GetDefaultAudioEndpoint(eRender, eConsole, &d)) || !d) return m;
     if (SUCCEEDED(d->GetId(&w))) def = w; CoTaskMemFree(w);
@@ -135,9 +129,7 @@ static Mix mixRead(IMMDeviceEnumerator* en, const std::vector<MixCmd>& cmd) { //
     if (se) se->Release();
     if (sm) sm->Release();
     d->Release(); mixSort(m.apps);
-    IMMDeviceCollection* dc = 0; UINT k = 0; static const PROPERTYKEY NAME = { { 0xa45c254e, 0xdf1c, 0x4efd, { 0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0 } }, 14 };
-    if (SUCCEEDED(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &dc)) && SUCCEEDED(dc->GetCount(&k))) for (UINT i = 0; i < k; i++) { MixOut o; IPropertyStore* s = 0; d = 0; w = 0; if (SUCCEEDED(dc->Item(i, &d)) && SUCCEEDED(d->GetId(&w))) { o.id = w; o.def = o.id == def; if (SUCCEEDED(d->OpenPropertyStore(STGM_READ, &s))) { o.name = propStr(s, NAME); s->Release(); } if (!o.name.empty()) m.outs.push_back(o); } CoTaskMemFree(w); if (d) d->Release(); }
-    if (dc) dc->Release();
+    m.outs = outList(en, def);
     return m;
 }
 static int netKind() { // jaka karta prowadzi teraz do internetu

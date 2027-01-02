@@ -1,4 +1,4 @@
-// Narzedzia by Paker - strefy okien, okno na wierzchu, tekst z ekranu, pipeta, mikrofon, nie usypiaj (pakersoft.com)
+// Narzedzia by Paker - strefy okien, okno na wierzchu, tekst z ekranu, pipeta, mikrofon, nie usypiaj, glosnik, rogi ekranu (pakersoft.com)
 // Trzecia czesc programu Menu Start i Pasek Zadan. Osobny proces; niczego nie wstrzykuje do innych programow i nic nie wysyla.
 #define I18N_INC "../../narzedzia/src/i18n.inc"
 #define FOLDER_DANYCH L"\\Paker\\Tools"
@@ -8,9 +8,10 @@
 #include "../../pasek/src/reklama.h"
 #define APPNAME T(L"Narzędzia by Paker")
 
-enum { N_STREFY, N_WIERZCH, N_TEKST, N_PIPETA, N_MIKROFON, N_CZUWAJ, NNARZ };
+enum { N_STREFY, N_WIERZCH, N_TEKST, N_PIPETA, N_MIKROFON, N_CZUWAJ, N_GLOSNIK, NNARZ };
+enum { R_NIC, R_PULPIT, R_MENU, R_OKNA, R_BLOKADA, NROG }; // co robi rog ekranu
 enum { WM_TACKA = WM_APP + 80, WM_TEKST, WM_UZYJ, WM_UKLADAJ };
-struct Ust { int wl[NNARZ] = { 1, 1, 1, 1, 1, 1 }; int lit[NNARZ] = { 'Z', 'W', 'G', 'K', 'X', 0 }; int uklad = 0, ad = 0, autoSet = 0; } g_u; // wl: wlaczone, lit: litera w skrocie Win + Ctrl + litera
+struct Ust { int wl[NNARZ] = { 1, 1, 1, 1, 1, 1, 1 }; int lit[NNARZ] = { 'Z', 'W', 'G', 'K', 'X', 0, 'H' }; int rog[4] = {}; int uklad = 0, ad = 0, autoSet = 0; } g_u; // wl: wlaczone, lit: litera w skrocie Win + Ctrl + litera
 static bool g_zajete[NNARZ], g_czuwa, g_wycisz; static std::set<HWND> g_wierzch; static Layer g_pan, g_dym, g_str, g_lupa; static HWND g_snap;
 
 // ---------- ustawienia ----------
@@ -18,20 +19,23 @@ static ws plikUst() { return dataDir() + L"\\narzedzia.txt"; }
 static void zapisz() {
     std::string o = "uklad=" + std::to_string(g_u.uklad) + "\nad=" + std::to_string(g_u.ad) + "\nauto=" + std::to_string(g_u.autoSet) + "\n";
     for (int i = 0; i < NNARZ; i++) o += "wl" + std::to_string(i) + "=" + std::to_string(g_u.wl[i]) + "\nlit" + std::to_string(i) + "=" + std::to_string(g_u.lit[i]) + "\n";
+    for (int i = 0; i < 4; i++) o += "rog" + std::to_string(i) + "=" + std::to_string(g_u.rog[i]) + "\n";
     writeFile(plikUst(), o);
 }
-static const int NUKL = 6;
+static const int NUKL = 6; static bool g_bezGlosnika; // ustawienia sprzed wersji ze zmiana glosnika: jego litera mogla juz byc zajeta przez inne narzedzie
 static void wczytaj() {
     std::string d; if (!readFile(plikUst(), d)) return;
     d = "\n" + d; auto v = [&](const std::string& k, int& z) { size_t i = d.find("\n" + k + "="); if (i != std::string::npos) z = atoi(d.c_str() + i + k.size() + 2); };
     v("uklad", g_u.uklad); g_u.uklad = max(0, min(NUKL - 1, g_u.uklad)); v("ad", g_u.ad); g_u.ad = max(0, g_u.ad); v("auto", g_u.autoSet);
     for (int i = 0; i < NNARZ; i++) { v("wl" + std::to_string(i), g_u.wl[i]); g_u.wl[i] = g_u.wl[i] != 0; int l = g_u.lit[i]; v("lit" + std::to_string(i), l); if (!l || (l >= 'A' && l <= 'Z')) g_u.lit[i] = l; }
+    for (int i = 0; i < 4; i++) { v("rog" + std::to_string(i), g_u.rog[i]); if (g_u.rog[i] < 0 || g_u.rog[i] >= NROG) g_u.rog[i] = R_NIC; }
+    g_bezGlosnika = d.find("\nlit" + std::to_string(N_GLOSNIK) + "=") == std::string::npos;
 }
 static void wspolneWez() { auto w = moduly::wspolne(); g_s.theme = w.tryb; g_s.lang = w.jezyk; g_lang = g_s.lang ? g_s.lang - 1 : sysLang(); g_s.skin = w.motyw; g_s.color = w.kolor; g_s.own = w.wlasny; }
 static void wspolneDaj() { moduly::Wspolne w; w.tryb = g_s.theme; w.jezyk = g_s.lang; w.motyw = g_s.skin; w.kolor = g_s.color; w.wlasny = g_s.own; moduly::oglos(moduly::NARZ, w); }
 static void skroty(bool on) { for (int i = 0; i < NNARZ; i++) { UnregisterHotKey(g_main, 10 + i); g_zajete[i] = false; if (on && g_u.wl[i] && g_u.lit[i]) g_zajete[i] = !RegisterHotKey(g_main, 10 + i, MOD_WIN | MOD_CONTROL | MOD_NOREPEAT, g_u.lit[i]); } }
-static void wolneSkroty() { // pierwsze uruchomienie: litera zajeta przez Windows albo inny program zmienia sie na wolna
-    for (int i = 0; i < NNARZ; i++) if (g_zajete[i]) for (const char* c = "GHJLRUYAIB"; *c; c++) { bool moja = false; for (int l : g_u.lit) moja |= l == *c; if (moja || !RegisterHotKey(g_main, 10 + i, MOD_WIN | MOD_CONTROL | MOD_NOREPEAT, *c)) continue; g_u.lit[i] = *c; g_zajete[i] = false; break; }
+static void wolneSkroty(int od = 0) { // pierwsze uruchomienie: litera zajeta przez Windows albo inny program zmienia sie na wolna
+    for (int i = od; i < NNARZ; i++) if (g_zajete[i]) for (const char* c = "GHJLRUYAIB"; *c; c++) { bool moja = false; for (int l : g_u.lit) moja |= l == *c; if (moja || !RegisterHotKey(g_main, 10 + i, MOD_WIN | MOD_CONTROL | MOD_NOREPEAT, *c)) continue; g_u.lit[i] = *c; g_zajete[i] = false; break; }
 }
 static ws skrot(int i) { return g_u.lit[i] ? ws(L"Win + Ctrl + ") + (wchar_t)g_u.lit[i] : L""; }
 
@@ -41,9 +45,10 @@ static bool autostartNarz() { return RegGetValueW(HKEY_CURRENT_USER, RUNKEY, mod
 static const char *I_STREFY = "M4 5h16v14h-16zM10.500 5v14M10.500 12h9.500", *I_WIERZCH = "M9 3.500h6l-1 6l3.500 3.500h-11l3.500 -3.500zM12 13v7.500", *I_TEKST = "M4 8v-4h4M16 4h4v4M20 16v4h-4M8 20h-4v-4M8.500 9h7M12 9v7",
     *I_PIPETA = "M4.500 19.500l1 -3.500l8 -8l2.500 2.500l-8 8zM12 6.500l5.500 5.500M14.800 9.200l2.700 -2.700a1.900 1.900 0 0 0 -2.700 -2.700l-2.700 2.700", *I_MIK = "M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1 -6 0zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3", *I_KAWA = "M5 9h11v6a4 4 0 0 1 -4 4h-3a4 4 0 0 1 -4 -4zM16 10.500h1.500a2.200 2.200 0 0 1 0 4.500h-1.500M8.500 3.500v2.500M12.500 3.500v2.500",
     *I_MIKOFF = "M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1 -6 0zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M4 4l16 16";
-static const char* ikona(int i) { const char* t[] = { I_STREFY, I_WIERZCH, I_TEKST, I_PIPETA, I_MIK, I_KAWA }; return t[i]; }
-static const wchar_t* nazwa(int i) { const wchar_t* t[] = { T(L"Strefy okien"), T(L"Okno na wierzchu"), T(L"Tekst z ekranu"), T(L"Pipeta"), T(L"Wycisz mikrofon"), T(L"Nie usypiaj") }; return t[i]; }
-static const wchar_t* opis(int i) { const wchar_t* t[] = { T(L"Układa okna obok siebie. Możesz też przeciągnąć okno z klawiszem Shift."), T(L"Przypina okno nad innymi."), T(L"Zaznacz fragment ekranu, a skopiuje z niego tekst."), T(L"Kopiuje kolor spod kursora."), T(L"Wycisza wszystkie mikrofony naraz."), T(L"Komputer i ekran nie zasną.") }; return t[i]; }
+static const char* ikona(int i) { const char* t[] = { I_STREFY, I_WIERZCH, I_TEKST, I_PIPETA, I_MIK, I_KAWA, I_VOL }; return t[i]; }
+static const wchar_t* nazwa(int i) { const wchar_t* t[] = { T(L"Strefy okien"), T(L"Okno na wierzchu"), T(L"Tekst z ekranu"), T(L"Pipeta"), T(L"Wycisz mikrofon"), T(L"Nie usypiaj"), T(L"Zmień głośnik") }; return t[i]; }
+static const wchar_t* opis(int i) { const wchar_t* t[] = { T(L"Układa okna obok siebie. Możesz też przeciągnąć okno z klawiszem Shift."), T(L"Przypina okno nad innymi."), T(L"Zaznacz fragment ekranu, a skopiuje z niego tekst."), T(L"Kopiuje kolor spod kursora."), T(L"Wycisza wszystkie mikrofony naraz."), T(L"Komputer i ekran nie zasną."), T(L"Przełącza dźwięk na następny głośnik albo słuchawki.") }; return t[i]; }
+static const wchar_t* nazwaRogu(int i) { const wchar_t* t[] = { T(L"Nic nie rób"), T(L"Pokaż pulpit"), T(L"Otwórz menu Start"), T(L"Pokaż wszystkie okna"), T(L"Zablokuj komputer") }; return t[i]; }
 static Bitmap* resBmp(int id) { static std::map<int, Bitmap*> m; auto i = m.find(id); if (i != m.end()) return i->second; Bitmap* b = 0; if (HRSRC q = FindResourceW(g_inst, MAKEINTRESOURCEW(id), RT_RCDATA)) if (IStream* s = SHCreateMemStream((const BYTE*)LockResource(LoadResource(g_inst, q)), SizeofResource(g_inst, q))) { b = new Bitmap(s); s->Release(); } return m[id] = b; }
 static double skala(POINT p) { HMONITOR m = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST); typedef HRESULT(WINAPI* F)(HMONITOR, int, UINT*, UINT*); static F f = (F)(void*)GetProcAddress(LoadLibraryW(L"shcore.dll"), "GetDpiForMonitor"); UINT x = 96, y = 96; if (f) f(m, 0, &x, &y); return x / 96.; }
 static RECT miejsce(HMONITOR m) { MONITORINFO i = { sizeof i }; GetMonitorInfoW(m, &i); return i.rcWork; }
@@ -204,6 +209,43 @@ static LRESULT CALLBACK snapProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     } return DefWindowProcW(h, m, w, l);
 }
 
+// ---------- zmiana glosnika ----------
+#include "../../pasek/src/glosnik.h"
+static int nastepny(const std::vector<MixOut>& v) { for (size_t i = 0; i < v.size(); i++) if (v[i].def) return (int)((i + 1) % v.size()); return v.empty() ? -1 : 0; }
+static void glosnik() {
+    IMMDeviceEnumerator* e = 0; if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), 0, CLSCTX_ALL, IID_PPV_ARGS(&e)))) { dym(I_VOL, T(L"Nie znaleziono głośnika")); return; }
+    auto v = outList(e, outDef(e)); int n = nastepny(v);
+    if (n < 0) dym(I_VOL, T(L"Nie znaleziono głośnika")); else if (v.size() == 1 && v[0].def) dym(I_VOL, T(L"To jedyny podłączony głośnik"), v[0].name);
+    else { outSet(e, v[n].id); bool ok = false; for (int i = 0; i < 20 && !(ok = outDef(e) == v[n].id); i++) Sleep(15); if (ok) dym(I_VOL, T(L"Zmieniono głośnik"), v[n].name); else dym(I_VOL, T(L"Nie udało się zmienić głośnika"), v[n].name); }
+    e->Release();
+}
+
+// ---------- rogi ekranu: zegar sprawdza tylko polozenie kursora i dziala dopiero, gdy ktos wybral jakis rog ----------
+static int rogPod(POINT p, const std::vector<RECT>& m) { // 0 lewy gorny, 1 prawy gorny, 2 lewy dolny, 3 prawy dolny; -1 to nie rog. Rog przy sasiednim monitorze sie nie liczy, bo mysz tamtedy przechodzi
+    auto jest = [&](LONG x, LONG y) { for (auto& r : m) { POINT q = { x, y }; if (PtInRect(&r, q)) return true; } return false; };
+    for (auto& r : m) if (PtInRect(&r, p)) { bool l = p.x <= r.left + 1, pr = p.x >= r.right - 2, g = p.y <= r.top + 1, d = p.y >= r.bottom - 2; if (!(l || pr) || !(g || d)) return -1; LONG x = l ? r.left : r.right - 1, y = g ? r.top : r.bottom - 1; if (jest(l ? x - 1 : x + 1, y) || jest(x, g ? y - 1 : y + 1)) return -1; return (g ? 0 : 2) + (l ? 0 : 1); }
+    return -1;
+}
+static BOOL CALLBACK dodajMonitor(HMONITOR, HDC, LPRECT r, LPARAM l) { ((std::vector<RECT>*)l)->push_back(*r); return TRUE; }
+static bool pelnyEkran(POINT p) { // gra albo film na ekranie z kursorem
+    HWND f = GetForegroundWindow(); HMONITOR m = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST); if (!f || MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST) != m) return false; DWORD id = 0; GetWindowThreadProcessId(f, &id); if (id == GetCurrentProcessId()) return false;
+    ws c = klasa(f); for (auto x : { L"Progman", L"WorkerW", L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"Windows.UI.Core.CoreWindow", L"XamlExplorerHostIslandWindow", L"MultitaskingViewFrame", L"ForegroundStaging" }) if (c == x) return false;
+    MONITORINFO i = { sizeof i }; RECT r, &a = i.rcMonitor; if (!GetWindowRect(f, &r) || !GetMonitorInfoW(m, &i) || r.left > a.left || r.top > a.top || r.right < a.right || r.bottom < a.bottom) return false; return (GetWindowLongPtrW(f, GWL_STYLE) & WS_CAPTION) != WS_CAPTION || !IsZoomed(f);
+}
+static void klawisze(std::initializer_list<WORD> k) { std::vector<INPUT> v; auto d = [&](WORD c, DWORD f) { INPUT i = {}; i.type = INPUT_KEYBOARD; i.ki.wVk = c; i.ki.dwFlags = f | (c == VK_LWIN ? KEYEVENTF_EXTENDEDKEY : 0); v.push_back(i); }; for (WORD c : k) d(c, 0); for (auto i = k.end(); i != k.begin();) d(*--i, KEYEVENTF_KEYUP); SendInput((UINT)v.size(), v.data(), sizeof(INPUT)); }
+static int g_rogN = -1; static ULONGLONG g_rogOd; static bool g_rogBylo = true; // g_rogBylo: ten rog juz zadzialal, mysz musi najpierw wyjsc
+static void rogiCo50ms() {
+    POINT p; if (!GetCursorPos(&p)) { g_rogBylo = true; return; } // ekran blokady albo pytanie Windows o zgode
+    std::vector<RECT> m; static std::vector<RECT> ost; static ULONGLONG kiedy; if (GetTickCount64() - kiedy > 2000) { EnumDisplayMonitors(0, 0, dodajMonitor, (LPARAM)&m); ost = m; kiedy = GetTickCount64(); }
+    int n = rogPod(p, ost); if (n < 0) { g_rogN = -1; g_rogBylo = false; return; } if (n != g_rogN) { g_rogN = n; g_rogOd = GetTickCount64(); }
+    if (g_rogBylo || g_u.rog[n] == R_NIC) return;
+    for (int k : { VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN }) if (GetAsyncKeyState(k) & 0x8000) { g_rogOd = GetTickCount64(); return; } // przeciaganie i skroty
+    if (GetTickCount64() - g_rogOd < 350) return;
+    g_rogBylo = true; if (g_tryb >= 0 || IsWindowVisible(g_str.h) || pelnyEkran(p)) return;
+    switch (g_u.rog[n]) { case R_PULPIT: klawisze({ VK_LWIN, 'D' }); break; case R_MENU: klawisze({ VK_LWIN }); break; case R_OKNA: klawisze({ VK_LWIN, VK_TAB }); break; case R_BLOKADA: LockWorkStation(); break; }
+}
+static void rogiZegar() { bool on = false; for (int r : g_u.rog) on |= r != R_NIC; if (on) SetTimer(g_main, 5, 50, 0); else KillTimer(g_main, 5); }
+
 // ---------- uzycie narzedzia ----------
 static void panRysuj(); static void panZamknij();
 static void uzyj(int i) {
@@ -213,12 +255,13 @@ static void uzyj(int i) {
     if (i == N_WIERZCH) { HWND h = przednie(); if (!h) return; bool on = !(GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST); SetWindowPos(h, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); bool jest = GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST; if (jest != on) { nieMozna(); return; } if (on) g_wierzch.insert(h); else g_wierzch.erase(h); dym(I_WIERZCH, on ? T(L"Okno zostaje na wierzchu") : T(L"Okno działa jak zwykle"), tytul(h)); }
     if (i == N_MIKROFON) { int s = mikrofony(-1); if (s < 0) { dym(I_MIK, T(L"Nie znaleziono mikrofonu")); return; } g_wycisz = mikrofony(!s) == 1; if (g_wycisz) SetTimer(g_main, 4, 3000, 0); else KillTimer(g_main, 4); tacka(NIM_MODIFY); dym(g_wycisz ? I_MIKOFF : I_MIK, g_wycisz ? T(L"Mikrofony wyciszone") : T(L"Mikrofony włączone"), g_wycisz ? skrot(N_MIKROFON) : L""); }
     if (i == N_CZUWAJ) { g_czuwa = !g_czuwa; SetThreadExecutionState(ES_CONTINUOUS | (g_czuwa ? ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED : 0)); tacka(NIM_MODIFY); dym(I_KAWA, g_czuwa ? T(L"Komputer nie zaśnie") : T(L"Usypianie działa jak zwykle")); }
+    if (i == N_GLOSNIK) glosnik();
     panRysuj();
 }
 
 // ---------- okno programu ----------
-enum { A_NIC, A_X, A_ZAKL, A_KARTA, A_WL, A_SKROT, A_UKLAD, A_TRYB, A_JEZYK, A_MENU, A_PASEK, A_AUTO, A_KONIEC, A_OK, A_WWW, A_AD, A_MAIL };
-struct Zone { double x, y, w, h; int act, arg; }; static std::vector<Zone> g_z; static int g_hot = -1, g_foc = -1, g_down = -1, g_zakl, g_lapie = -1, g_px, g_py; static bool g_kl, g_pan1; static double g_pk = 1; static const double PW = 560;
+enum { A_NIC, A_X, A_ZAKL, A_KARTA, A_WL, A_SKROT, A_UKLAD, A_TRYB, A_JEZYK, A_MENU, A_PASEK, A_AUTO, A_KONIEC, A_OK, A_WWW, A_AD, A_MAIL, A_ROG, A_ROBI };
+struct Zone { double x, y, w, h; int act, arg; }; static std::vector<Zone> g_z; static int g_hot = -1, g_foc = -1, g_down = -1, g_rogW, g_zakl, g_lapie = -1, g_px, g_py; static bool g_kl, g_pan1; static double g_pk = 1; static const double PW = 560;
 struct UI { G& q; int n = 0; bool foc = false; explicit UI(G& x) : q(x) {}
     bool zone(double x, double y, double w, double h, int a, int arg = 0) { g_z.push_back({ x, y, w, h, a, arg }); bool hot = n == g_hot; foc = n == g_foc && g_kl; n++; return hot; }
     void focus(double x, double y, double w, double h, double r) { if (foc) q.ring(x - 2, y - 2, w + 4, h + 4, r + 2, g_t.ink, 2); }
@@ -226,14 +269,20 @@ struct UI { G& q; int n = 0; bool foc = false; explicit UI(G& x) : q(x) {}
 static double rysuj(UI& u) {
     G& q = u.q; double x = 20, y = 16, w = 520; if (Bitmap* b = resBmp(3)) q.img(b, x, y, 44); ws nm = APPNAME; size_t p = nm.find(L" by Paker"); ws a = p == ws::npos ? nm : nm.substr(0, p); double aw = q.tw(a, 19, true); q.text(a, x + 56, y, aw + 4, 26, 19, g_t.ink, true); q.text(L"by Paker", x + 62 + aw, y + 2, 90, 26, 14.5, g_t.dim); { ws s = T(L"małe ułatwienia pod skrótami klawiszy (wersja testowa)"); q.text(s, x + 56, y + 25, w - 110, 20, q.fit(s, w - 112, 13, false), g_t.dim); }
     { bool hot = u.zone(x + w - 36, y + 3, 36, 36, A_X); q.rr(x + w - 36, y + 3, 36, 36, 18, hot ? g_t.hov : g_t.tile); u.focus(x + w - 36, y + 3, 36, 36, 18); q.icon("M6 6L18 18M18 6L6 18", x + w - 28, y + 11, 20, g_t.ink); } y += 58;
-    u.btn(T(L"Narzędzia"), x, y, 255, A_ZAKL, 0, g_zakl == 0); u.btn(T(L"Ustawienia"), x + 265, y, 255, A_ZAKL, 1, g_zakl == 1); y += 54; auto lab = [&](const wchar_t* s) { q.text(s, x + 2, y, w, 22, 14, g_t.dim, true); y += 26; };
+    u.btn(T(L"Narzędzia"), x, y, 166.6, A_ZAKL, 0, g_zakl == 0); u.btn(T(L"Rogi ekranu"), x + 176.6, y, 166.6, A_ZAKL, 2, g_zakl == 2); u.btn(T(L"Ustawienia"), x + 353.2, y, 166.6, A_ZAKL, 1, g_zakl == 1); y += 54; auto lab = [&](const wchar_t* s) { q.text(s, x + 2, y, w, 22, 14, g_t.dim, true); y += 26; };
     if (!g_zakl) {
         for (int i = 0; i < NNARZ; i++) { // karta: klikniecie uzywa narzedzia, skrot zmienia litere, przelacznik wlacza skrot
             const double H = 58; bool on = g_u.wl[i], czynne = (i == N_CZUWAJ && g_czuwa) || (i == N_MIKROFON && g_wycisz), hot = u.zone(x, y, w - 210, H, A_KARTA, i); bool f = u.foc; q.rr(x, y, w, H, 14, g_t.tile); if (hot) q.rr(x, y, w, H, 14, g_t.hov); q.ring(x, y, w, H, 14, czynne ? g_t.acc : g_t.line, czynne ? 2 : 1); if (f) { u.foc = true; u.focus(x, y, w, H, 14); }
             q.icon(i == N_MIKROFON && g_wycisz ? I_MIKOFF : ikona(i), x + 14, y + 16, 26, on ? g_t.acc : g_t.dim); double tw = w - 264; q.text(nazwa(i), x + 52, y + 5, tw, 20, q.fit(nazwa(i), tw - 2, 14.5, true), g_t.ink, true); double dp = 12; { StringFormat sf(StringFormat::GenericTypographic()); RectF r; for (; dp > 9.5; dp -= .5) { q.g.MeasureString(opis(i), -1, G::font(dp, false), RectF(0, 0, (REAL)tw, 500), &sf, &r); if (r.Height <= 31) break; } } q.box(opis(i), x + 52, y + 25, tw, 33, dp, g_t.dim);
             double cx = x + w - 204, cw = 144; bool lap = g_lapie == i, hk = u.zone(cx, y + 13, cw, 32, A_SKROT, i); q.rr(cx, y + 13, cw, 32, 9, lap ? g_t.acc : g_t.hov); if (hk) q.ring(cx, y + 13, cw, 32, 9, g_t.acc, 1.6); u.focus(cx, y + 13, cw, 32, 9); ws s = lap ? ws(T(L"Naciśnij literę")) : g_zajete[i] ? ws(T(L"skrót zajęty")) + L": " + (wchar_t)g_u.lit[i] : g_u.lit[i] ? skrot(i) : ws(T(L"bez skrótu")); q.text(s, cx + 4, y + 13, cw - 8, 32, q.fit(s, cw - 10, 13, true), lap ? g_t.onAcc : g_zajete[i] ? argb(255, 214, 60, 46) : on ? g_t.ink : g_t.dim, true, 1);
-            double sx = x + w - 52; u.zone(sx - 4, y + 13, 48, 32, A_WL, i); q.rr(sx, y + 18, 40, 22, 11, on ? g_t.acc : g_t.dim); q.rr(on ? sx + 21 : sx + 3, y + 21, 16, 16, 8, on ? g_t.onAcc : g_t.solid); u.focus(sx, y + 18, 40, 22, 11); y += H + 7; }
+            double sx = x + w - 52; u.zone(sx - 4, y + 13, 48, 32, A_WL, i); q.rr(sx, y + 18, 40, 22, 11, on ? g_t.acc : g_t.dim); q.rr(on ? sx + 21 : sx + 3, y + 21, 16, 16, 8, on ? g_t.onAcc : g_t.solid); u.focus(sx, y + 18, 40, 22, 11); y += H + 5; }
         y += 5; lab(T(L"Układ stref")); for (int i = 0; i < NUKL; i++) { const double W = 80, H = 50; double X = x + i * 88; bool hot = u.zone(X, y, W, H, A_UKLAD, i), on = g_u.uklad == i; q.rr(X, y, W, H, 10, hot ? g_t.hov : g_t.tile); for (auto& s : uklad(i)) q.rr(X + 6 + s.x * (W - 12) + 1, y + 6 + s.y * (H - 12) + 1, s.w * (W - 12) - 2, s.h * (H - 12) - 2, 3, on ? g_t.acc : g_t.dim); q.ring(X, y, W, H, 10, on ? g_t.acc : g_t.line, on ? 2.4 : 1); u.focus(X, y, W, H, 10); } y += 62;
+    } else if (g_zakl == 2) { // obrazek monitora z czterema rogami, a pod nim dzialanie wybranego
+        auto tekst = [&](const wchar_t* s, double X, double Y, double W, double H, Color c, StringAlignment a) { double d = 14; StringFormat sf(StringFormat::GenericTypographic()); sf.SetAlignment(a); sf.SetLineAlignment(StringAlignmentCenter); RectF r; for (; d > 10; d -= .5) { q.g.MeasureString(s, -1, G::font(d, false), RectF(0, 0, (REAL)W, 500), &sf, &r); if (r.Height <= H) break; } SolidBrush b(c); q.g.DrawString(s, -1, G::font(d, false), RectF((REAL)X, (REAL)Y, (REAL)W, (REAL)H), &sf, &b); };
+        const double H = 236; q.rr(x, y, w, H, 16, g_t.hov); q.ring(x, y, w, H, 16, g_t.line, 2); for (int i = 0; i < 4; i++) { bool on = g_rogW == i; double X = i & 1 ? x + w - 226 : x + 10, Y = i & 2 ? y + H - 52 : y + 10; u.btn(nazwaRogu(g_u.rog[i]), X, Y, 216, A_ROG, i, on, 0, 14); }
+        tekst(T(L"Wybierz róg, a niżej to, co ma robić."), x + 30, y + 64, w - 60, H - 128, g_t.ink, StringAlignmentCenter); y += H + 14;
+        lab(T(L"Wybrany róg")); for (int i = 0; i < NROG; i++) { bool on = g_u.rog[g_rogW] == i; u.btn(nazwaRogu(i), x + i % 2 * 265, y + i / 2 * 50, 255, A_ROBI, i, on, on ? I_CHECK : 0); } y += 156;
+        tekst(T(L"Przesuń mysz w róg i chwilę poczekaj. W grach i filmach na pełnym ekranie rogi nie działają."), x + 2, y, w - 4, 44, g_t.dim, StringAlignmentNear); y += 56;
     } else {
         lab(T(L"Tryb")); const wchar_t* th[] = { T(L"System"), T(L"Jasny"), T(L"Ciemny") }; const char* ti[] = { I_HALF, I_SUN, I_MOON }; for (int i = 0; i < 3; i++) u.btn(th[i], x + i * 176.6, y, 166.6, A_TRYB, i, g_s.theme == i, ti[i]); y += 54; lab(T(L"Język"));
         for (int i = 0; i <= NLANG; i++) { double X = x + i % 3 * 176.6, Y = y + i / 3 * 50, W = 166.6; bool on = g_s.lang == i, hot = u.zone(X, Y, W, 42, A_JEZYK, i); q.rr(X, Y, W, 42, 12, on ? g_t.acc : g_t.tile); if (!on) q.ring(X, Y, W, 42, 12, g_t.line); if (hot) q.rr(X, Y, W, 42, 12, on ? argb(36, 255, 255, 255) : g_t.hov); u.focus(X, Y, W, 42, 12); Color c = on ? g_t.onAcc : g_t.ink; if (i) { if (Bitmap* b = resBmp(2)) q.g.DrawImage(b, RectF((REAL)X + 11, (REAL)Y + 10, 22, 22), (REAL)(i - 1) * 64, 0, 64, 64, UnitPixel); } else q.icon(I_GLOBE, X + 11, Y + 10, 22, c); ws s = i ? LNAME[i - 1] : T(L"Język systemu"); q.text(s, X + 42, Y, W - 48, 42, q.fit(s, W - 50, 14, true), c, true); } y += 260;
@@ -264,6 +313,7 @@ static void zrob(const Zone& z) {
     case A_WL: g_u.wl[z.arg] = !g_u.wl[z.arg]; if (z.arg == N_CZUWAJ && !g_u.wl[z.arg] && g_czuwa) uzyj(N_CZUWAJ); zapisz(); skroty(true); break;
     case A_SKROT: g_lapie = g_lapie == z.arg ? -1 : z.arg; skroty(g_lapie < 0); break; case A_UKLAD: g_u.uklad = z.arg; zapisz(); break;
     case A_TRYB: g_s.theme = z.arg; wspolneDaj(); setTheme(); break; case A_JEZYK: g_s.lang = z.arg; g_lang = z.arg ? z.arg - 1 : sysLang(); wspolneDaj(); SetWindowTextW(g_pan.h, APPNAME); tacka(NIM_MODIFY); break;
+    case A_ROG: g_rogW = z.arg; break; case A_ROBI: g_u.rog[g_rogW] = z.arg; zapisz(); rogiZegar(); break;
     case A_MENU: moduly::przelacz(moduly::MENU); break; case A_PASEK: moduly::przelacz(moduly::PASEK); break; case A_AUTO: moduly::autostart(moduly::NARZ, !autostartNarz()); break;
     case A_KONIEC: if (moduly::wybor() & ~moduly::NARZ) { moduly::zapisz(moduly::wybor() & ~moduly::NARZ); moduly::autostart(moduly::NARZ, false); } DestroyWindow(g_main); return;
     case A_WWW: adres(L"https://pakersoft.com/?app=start-menu"); break; case A_AD: adres(L"https://pakersoft.com/?app=" + u16(g_ad.ad.id)); break; case A_MAIL: adres(ws(L"https://pakersoft.com/feedback/index.html#app=start-menu&version=" VER L"&platform=Windows&lang=") + (g_lang == L_PL ? L"pl" : L"en")); break;
@@ -295,7 +345,7 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == moduly::komunikat() && m) { wspolneWez(); setTheme(); tacka(NIM_MODIFY); panRysuj(); return 0; }
     switch (m) {
     case WM_HOTKEY: if (w >= 10 && w < 10 + NNARZ) uzyj((int)w - 10); return 0; case WM_REMOTE: if (w == 2) DestroyWindow(h); else panOtworz(); return 0;
-    case WM_TIMER: if (w == 2) { KillTimer(h, 2); ShowWindow(g_dym.h, SW_HIDE); } else if (w == 3) ruchCo30ms(); else if (w == 4) { if (mikrofony(-1) != 1) { KillTimer(h, 4); g_wycisz = false; tacka(NIM_MODIFY); panRysuj(); } } else if (w >= 20 && w < 20 + NNARZ) { KillTimer(h, w); uzyj((int)w - 20); } return 0;
+    case WM_TIMER: if (w == 2) { KillTimer(h, 2); ShowWindow(g_dym.h, SW_HIDE); } else if (w == 3) ruchCo30ms(); else if (w == 5) rogiCo50ms(); else if (w == 4) { if (mikrofony(-1) != 1) { KillTimer(h, 4); g_wycisz = false; tacka(NIM_MODIFY); panRysuj(); } } else if (w >= 20 && w < 20 + NNARZ) { KillTimer(h, w); uzyj((int)w - 20); } return 0;
     case WM_UKLADAJ: if (!postaw((HWND)l, g_ruchC)) nieMozna(); return 0;
     case WM_TEKST: { std::unique_ptr<Wynik> r((Wynik*)l); if (r->kod == 1) dym(I_TEKST, T(L"W Windows brakuje rozpoznawania tekstu"), T(L"Dodaj swój język w ustawieniach Windows: Czas i język."), -1, 5000); else if (r->kod || r->s.empty()) dym(I_TEKST, T(L"Nie znaleziono tekstu")); else if (schowek(r->s)) dym(I_TEKST, T(L"Skopiowano tekst"), r->s, -1, 3200); return 0; }
     case WM_AD: { auto* r = (AdRes*)l; delete g_ad.pic; g_ad = *r; delete r; g_adBusy = false; panRysuj(); return 0; }
@@ -319,7 +369,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     WNDCLASSEXW c = { sizeof c }; c.hInstance = hi; c.hCursor = LoadCursor(0, IDC_ARROW); c.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); auto reg = [&](WNDPROC p, const wchar_t* n) { c.lpfnWndProc = p; c.lpszClassName = n; RegisterClassExW(&c); }; reg(mainProc, L"PakerToolsMain"); reg(panProc, L"PakerToolsPanel"); reg(DefWindowProcW, L"PakerToolsTip"); reg(strProc, L"PakerToolsZones"); reg(snapProc, L"PakerToolsSnap");
     g_tbCreated = RegisterWindowMessageW(L"TaskbarCreated"); const DWORD EX = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, CICHE = EX | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT; auto okno = [&](DWORD e, const wchar_t* n) { return CreateWindowExW(e, n, APPNAME, WS_POPUP, 0, 0, 10, 10, 0, 0, hi, 0); };
     g_main = okno(WS_EX_TOOLWINDOW, L"PakerToolsMain"); g_pan.h = okno(WS_EX_APPWINDOW | WS_EX_LAYERED, L"PakerToolsPanel"); g_dym.h = okno(CICHE, L"PakerToolsTip"); g_lupa.h = okno(CICHE, L"PakerToolsTip"); g_str.h = okno(CICHE, L"PakerToolsZones"); g_snap = okno(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"PakerToolsSnap");
-    skroty(true); if (nowy) { wolneSkroty(); zapisz(); } g_wycisz = mikrofony(-1) == 1; if (g_wycisz) SetTimer(g_main, 4, 3000, 0); tacka(NIM_ADD); SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, 0, ruch, 0, 0, WINEVENT_OUTOFCONTEXT); if (!bg) PostMessageW(g_main, WM_REMOTE, 1, 0);
+    skroty(true); if (nowy) { wolneSkroty(); zapisz(); } else if (g_bezGlosnika) { wolneSkroty(N_GLOSNIK); zapisz(); } rogiZegar(); g_wycisz = mikrofony(-1) == 1; if (g_wycisz) SetTimer(g_main, 4, 3000, 0); tacka(NIM_ADD); SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, 0, ruch, 0, 0, WINEVENT_OUTOFCONTEXT); if (!bg) PostMessageW(g_main, WM_REMOTE, 1, 0);
     if (!(moduly::wybor() & ~moduly::NARZ)) { static ws nm = APPNAME; ws v = VER; paker_wersja::check(nm.c_str(), "start-menu", u8(v).c_str(), [] { return LCODE[g_lang]; }, true); } // gdy dziala menu albo pasek, o nowej wersji pyta tamten program
     MSG q; while (GetMessageW(&q, 0, 0, 0) > 0) { TranslateMessage(&q); DispatchMessageW(&q); }
     TerminateProcess(GetCurrentProcess(), 0); return 0;

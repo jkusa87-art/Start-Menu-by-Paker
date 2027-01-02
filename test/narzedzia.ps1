@@ -19,6 +19,10 @@ public static class N {
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RC r, int n);
   public static int[] Ramka(IntPtr h) { RC r; DwmGetWindowAttribute(h, 9, out r, 16); return new int[] { r.L, r.T, r.R, r.B }; }
   public static int[] Work() { RC r; SystemParametersInfo(0x30, 0, out r, 0); return new int[] { r.L, r.T, r.R, r.B }; }
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  public static string Przod() { var s = new System.Text.StringBuilder(128); GetClassName(GetForegroundWindow(), s, 128); return s.ToString(); }
   public static bool Top(IntPtr h) { return (GetWindowLong(h, -20) & 8) != 0; }
   public static void Key(byte k, bool up) { keybd_event(k, 0, up ? 2u : 0u, UIntPtr.Zero); System.Threading.Thread.Sleep(40); }
   public static void Skrot(char c) { Key(0x5B, false); Key(0x11, false); Key((byte)c, false); Key((byte)c, true); Key(0x11, true); Key(0x5B, true); }
@@ -78,11 +82,26 @@ if ($e -eq 1) { Write-Host "::warning::Ten system nie ma rozpoznawania tekstu; s
 # 7. mikrofon: brak urzadzenia nie psuje programu
 [N]::Skrot('X'); Start-Sleep 1; Shot '10-mikrofon'; Check 'po wyciszaniu program dziala' (On 'Narzedzia')
 
+# 7b. zmiana glosnika: komputer testowy nie ma karty dzwiekowej, wiec tylko komunikat i dalsza praca; stare ustawienia dostaja wolna litere
+[N]::Skrot([char][int]((Get-Content $cfg | Where-Object { $_ -like 'lit6=*' }) -replace 'lit6=', '')); Check 'glosnik: dymek' (Wait 4 { Widac 'PakerToolsTip' }); Shot '10b-glosnik'; Check 'po zmianie glosnika program dziala' (On 'Narzedzia')
+Start-Process $exe '/exit' -Wait; Wait 5 { -not (On 'Narzedzia') } | Out-Null; $u = Get-Content $cfg | Where-Object { $_ -notmatch '^(lit6|wl6|rog\d)=' } | ForEach-Object { $_ -replace '^lit1=.*', 'lit1=72' }; Set-Content $cfg $u -Encoding ASCII; Start-Process $exe '/background'; Start-Sleep 3; $u = Get-Content $cfg; Check "starsze ustawienia: litera glosnika ($(($u -like 'lit6=*')[0]))" (($u -contains 'lit1=72') -and ($u -like 'lit6=*') -and ($u -notcontains 'lit6=72') -and ($u -notcontains 'lit6=0'))
+
+# 7c. rogi ekranu: domyslnie nic, po wybraniu pulpit; nie w przelocie, nie na pelnym ekranie, raz na jedno wejscie
+$pe = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $rx = $pe.Width - 1; function Srodek { [N]::SetCursorPos(700, 500) | Out-Null; Start-Sleep -Milliseconds 400 }
+function Zwin { [N]::IsIconic($h) -or [N]::Przod() -match 'Progman|WorkerW' }
+Przod; Srodek; [N]::SetCursorPos($rx, 0) | Out-Null; Start-Sleep 2; Check 'rogi domyslnie wylaczone' (-not (Zwin))
+Start-Process $exe '/exit' -Wait; Wait 5 { -not (On 'Narzedzia') } | Out-Null; (Get-Content $cfg) -replace '^rog1=.*', 'rog1=1' -replace '^rog0=.*', 'rog0=2' | Set-Content $cfg -Encoding ASCII; Srodek; Start-Process $exe '/background'; Start-Sleep 3
+Przod; Srodek; [N]::SetCursorPos($rx, 0) | Out-Null; Start-Sleep -Milliseconds 120; Srodek; Start-Sleep 1; Check 'rog w przelocie nie dziala' (-not (Zwin))
+[N]::SetCursorPos($rx, 0) | Out-Null; Check 'rog: pulpit' (Wait 4 { Zwin }); Start-Sleep 2; Check 'rog dziala raz' (Zwin); Shot '10c-rog-pulpit'; Srodek; [N]::SetCursorPos($rx, 0) | Out-Null; Check 'rog drugi raz: okna wracaja' (Wait 4 { -not [N]::IsIconic($h) }); Srodek
+Set-Content "$env:RUNNER_TEMP\pelny.ps1" "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object System.Windows.Forms.Form; `$f.Text = 'Pelny ekran Paker'; `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; [System.Windows.Forms.Application]::Run(`$f)" -Encoding UTF8
+$fp = Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$env:RUNNER_TEMP\pelny.ps1`"" -PassThru; Check 'pelny ekran otwarty' (Wait 25 { [N]::FindWindow($n0, 'Pelny ekran Paker') -ne [IntPtr]::Zero }); Start-Sleep 2; $ph = [N]::FindWindow($n0, 'Pelny ekran Paker'); Kliknij 700 500; Start-Sleep 1; [N]::SetCursorPos($rx, 0) | Out-Null; Start-Sleep 2; Check 'rog nie dziala na pelnym ekranie' (-not [N]::IsIconic($ph) -and [N]::Przod() -notmatch 'Progman|WorkerW'); Stop-Process $fp -Force; Srodek
+Start-Process $exe "/render `"$PWD\$Out`"" -Wait; Check 'obrazy okna' (Test-Path "$Out\okno2-pl.png")
+
 # 8. ustawienia zostaja, aktualizacja nie zmienia wyboru, program nie dokłada paska ani menu
 Start-Process $exe '/settings'; Start-Sleep 2; Shot '11-okno-pl'; Start-Process $Setup '/S' -Wait; Check 'aktualizacja: dalej same narzedzia' ((Wait 20 { On 'Narzedzia' }) -and (Wyb) -eq 4 -and -not (On 'PasekZadan') -and -not (On 'MenuStart')); Check 'ustawienia zapisane' (Test-Path $cfg)
 
 # 9. wszystko razem i zamykanie
-Start-Process $Setup '/S /MODULY=wszystko' -Wait; Check 'wszystko dziala' ((Wait 25 { (On 'PasekZadan') -and (On 'MenuStart') -and (On 'Narzedzia') }) -and (Wyb) -eq 7); Start-Sleep 4; Shot '12-wszystko'
+Start-Process $Setup '/S /MODULY=wszystko' -Wait; Check 'wszystko dziala' ((Wait 25 { (On 'PasekZadan') -and (On 'MenuStart') -and (On 'Narzedzia') }) -and (Wyb) -eq 7); Start-Sleep 4; Shot '12-wszystko'; Srodek; [N]::SetCursorPos(0, 0) | Out-Null; Check 'rog: menu Start by Paker' (Wait 5 { Widac 'PakerMenuWnd' }); Shot '12b-rog-menu'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Srodek
 Start-Process "$dir\MenuStart.exe" '/settings'; Start-Sleep 3; Shot '13-ustawienia-menu'; Start-Process "$dir\PasekZadan.exe" '/settings'; Start-Sleep 3; Shot '14-ustawienia-paska'
 Get-Process Narzedzia | Stop-Process -Force; Start-Sleep 1; Check 'awaria narzedzi nie zamyka reszty' ((On 'PasekZadan') -and (On 'MenuStart'))
 Start-Process "$dir\MenuStart.exe" '/exit' -Wait; Start-Process "$dir\PasekZadan.exe" '/exit' -Wait; Start-Sleep 1; $p = Start-Process $Setup '/LANG=1045' -PassThru; Start-Sleep 5; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2; Shot '15-instalator'; Stop-Process $p -Force; Start-Sleep 1

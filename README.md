@@ -25,7 +25,9 @@ Klasyczne menu Start i ładniejszy pasek zadań w jednym programie. Instalujesz 
 - **Tekst z ekranu**, Win + Ctrl + G: zaznacz fragment, a tekst trafi do schowka. Rozpoznaje go sam Windows, bez internetu.
 - **Pipeta**, Win + Ctrl + K: kopiuje kolor spod kursora.
 - **Wycisz mikrofon**, Win + Ctrl + X: wycisza wszystkie mikrofony naraz.
+- **Zmień głośnik**, Win + Ctrl + H: przełącza dźwięk na następne podłączone urządzenie, na przykład z głośników na słuchawki.
 - **Nie usypiaj**: komputer i ekran nie zasną.
+- **Rogi ekranu** (domyślnie wyłączone): mysz przytrzymana w rogu pokazuje pulpit, otwiera menu Start, pokazuje wszystkie okna albo blokuje komputer. W grach i filmach na pełnym ekranie rogi nie działają.
 
 ## 📥 Pobierz
 
