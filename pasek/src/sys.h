@@ -243,7 +243,7 @@ static const wchar_t* weaName(int c) { return c <= 1 ? T(L"Pogodnie") : c <= 3 ?
 static ws deg(double t) { int v = (int)floor(t + .5); return (v < 0 ? L"−" + std::to_wstring(-v) : std::to_wstring(v)) + L"°"; }
 
 // ---------- otwarte okna ----------
-struct Task { ws key, launch, exe, name, icon; bool pin = false, flash = false; std::vector<HWND> w; Bitmap* own = 0; };
+struct Task { ws key, launch, exe, name, icon, icon2; bool pin = false, flash = false, zestaw = false; std::vector<HWND> w; Bitmap* own = 0; };
 static std::vector<Task> g_tasks;
 struct WinId { DWORD pid; ws aumid, exe; }; static std::map<HWND, WinId> g_ids;
 static ws exeOf(DWORD pid) { ws r; if (HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) { wchar_t b[1024]; DWORD n = 1024; if (QueryFullProcessImageNameW(h, 0, b, &n)) r = b; CloseHandle(h); } return r; }
@@ -268,7 +268,9 @@ static ws exeName(const ws& exe) { // opis z pliku programu, a gdy go nie ma, na
     return m[exe] = r;
 }
 static bool isAppId(const ws& p) { return p.find(L"shell:AppsFolder\\") == 0; }
+static bool zestawCzesci(const ws& p, ws& a, ws& b) { if (p.compare(0, 7, L"zestaw:")) return false; size_t i = p.find(L'|'); if (i == ws::npos || i == 7 || i + 1 >= p.size()) return false; a = p.substr(7, i - 7); b = p.substr(i + 1); return true; }
 static Task pinTask(const ws& p) {
+    { ws a, b; if (zestawCzesci(p, a, b)) { Task x = pinTask(a), y = pinTask(b), z; z.pin = z.zestaw = true; z.launch = p; z.key = lower(p); z.name = x.name + L" + " + y.name; z.icon = x.icon; z.icon2 = y.icon; return z; } }
     Task t; t.pin = true; t.launch = t.icon = p; ws n = PathFindFileNameW(p.c_str()); size_t q = n.rfind(L'.'); if (q != ws::npos && !isAppId(p)) n.resize(q);
     t.name = n; Link l; if (lower(PathFindExtensionW(p.c_str())) == L".lnk" && readLink(p, l)) { t.exe = lower(l.target); t.key = lower(!l.aumid.empty() ? l.aumid : l.target); }
     else if (isAppId(p)) { t.key = lower(p.substr(17)); IShellItem* s = 0; if (SUCCEEDED(SHCreateItemFromParsingName(p.c_str(), 0, IID_PPV_ARGS(&s)))) { PWSTR w = 0; if (SUCCEEDED(s->GetDisplayName(SIGDN_NORMALDISPLAY, &w))) t.name = w; CoTaskMemFree(w); s->Release(); } }
@@ -282,7 +284,7 @@ static ws plExe() { // sciezka z instalatora Menedzera plikow; pusta = nie jest 
     for (DWORD f : { 0x00010000, 0x00020000 }) { wchar_t b[MAX_PATH] = L""; DWORD z = sizeof b; if (RegGetValueW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PakerFileManager", L"InstallLocation", RRF_RT_REG_SZ | f, 0, b, &z)) continue; ws p = b; p.erase(std::remove(p.begin(), p.end(), L'"'), p.end()); while (!p.empty() && p.back() == L'\\') p.pop_back(); p += L"\\File Manager by Paker.exe"; if (moduly::jest(p)) return p; }
     return L"";
 }
-static bool isFolder(const Task& t) { return ws(PathFindFileNameW((t.exe.empty() ? t.key : t.exe).c_str())) == L"explorer.exe" || t.key == L"microsoft.windows.explorer" || lower(t.launch).find(L"file explorer") != ws::npos; }
+static bool isFolder(const Task& t) { return !t.zestaw && (ws(PathFindFileNameW((t.exe.empty() ? t.key : t.exe).c_str())) == L"explorer.exe" || t.key == L"microsoft.windows.explorer" || lower(t.launch).find(L"file explorer") != ws::npos); }
 static bool plOpen() { ws p = g_s.pliki ? plExe() : L""; if (p.empty()) return false; run(p); return true; } // drugie uruchomienie wysuwa otwarte okno
 static void importPins() { // pierwszy raz: to, co bylo przypiete do paska Windows
     ws d = known(FOLDERID_RoamingAppData) + L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\"; WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW((d + L"*.lnk").c_str(), &f);
@@ -297,6 +299,7 @@ static Bitmap* winIcon(HWND h) {
 }
 static BOOL CALLBACK enumTask(HWND h, LPARAM l) { if (isTask(h)) ((std::vector<HWND>*)l)->push_back(h); return TRUE; }
 static bool match(const Task& t, const WinId& d) {
+    if (t.zestaw) return false; // okna zostaja przy swoich programach
     ws a = lower(d.aumid), e = lower(d.exe); if (!a.empty() && a == t.key) return true;
     if (!a.empty() && t.key.find(L'\\') == ws::npos) return false; // rozne identyfikatory = rozne programy
     if (e.empty()) return false;

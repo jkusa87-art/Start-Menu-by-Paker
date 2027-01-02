@@ -125,6 +125,7 @@ Shift + klawisz Windows albo Shift + kliknięcie Start otwiera zwykłe menu syst
 - okna w kolorze paska (Windows 11, włączone od razu, wyłączysz w ustawieniach): ramka aktywnego okna, belki tytułu i kolor wyróżnienia Windows zgodne z motywem
 - Menedżer plików by Paker pod ikoną folderu i Win+E (do włączenia w ustawieniach, gdy jest zainstalowany); zwykły Eksplorator zostaje
 - historia schowka pod Win+V (do włączenia w ustawieniach): ostatnio skopiowane teksty i obrazy, wklejanie klawiszami albo myszą, przypinanie ważnych wpisów
+- zestawy: dwa programy otwierane jednym kliknięciem obok siebie, na przykład przeglądarka i notatnik. Prawy przycisk na programie, „Otwieraj obok siebie z”
 - przypinanie programów, kolejność zmieniana myszą, lista okien, ikony programów działających w tle
 
 ## Warto wiedzieć

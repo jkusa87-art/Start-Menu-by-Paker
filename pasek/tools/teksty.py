@@ -6,7 +6,7 @@ R = [l.rstrip('\n').split('|') for l in open('tools/teksty.txt', encoding='utf-8
 bad = [r[0] for r in R if len(r) != 14 or not all(x.strip() for x in r)]
 if bad: sys.exit(f'Zla liczba tlumaczen: {bad}')
 have = {r[0] for r in R}; used = set()
-for f in ('main.cpp', 'sys.h', 'alttab.h', 'upusc.h', 'schowek.h', 'ekrany.h', 'kolory.h', 'base.h', 'test.h'): used |= set(re.findall(r'\bT\(L"((?:[^"\\]|\\.)*)"\)', open('src/' + f, encoding='utf-8').read()))
+for f in ('main.cpp', 'sys.h', 'alttab.h', 'upusc.h', 'schowek.h', 'ekrany.h', 'kolory.h', 'zestaw.h', 'base.h', 'test.h'): used |= set(re.findall(r'\bT\(L"((?:[^"\\]|\\.)*)"\)', open('src/' + f, encoding='utf-8').read()))
 if used - have: sys.exit('Brak tlumaczen: ' + '; '.join(sorted(used - have)))
 if have - used: print('Nieuzywane: ' + '; '.join(sorted(have - used)), file=sys.stderr)
 print(f'{len(R)} tekstow x 14 jezykow', file=sys.stderr); print('// Plik generowany: tools/teksty.py')

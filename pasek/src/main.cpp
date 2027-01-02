@@ -126,7 +126,8 @@ static void barPaint(G& q, double W, double H) {
         case B_TASK: {
             Task& t = g_tasks[i.i]; bool act = std::find(t.w.begin(), t.w.end(), fg) != t.w.end(); Bitmap* b = t.own ? t.own : t.icon.empty() ? 0 : getIcon(t.icon, is); double z = 30, iy = cy - z / 2 - (t.w.empty() ? 0 : 1.5);
             if (t.flash) q.rr(x, by, w, bh, isl ? 13 : 10, argb(120, g_t.acc.GetR(), g_t.acc.GetG(), g_t.acc.GetB())); else if (act && !hot) q.rr(x, by, w, bh, isl ? 13 : 10, hov);
-            if (b) taskIcon(q, b, x + (w - z) / 2, iy, z, air || g_t.dark); else { q.rr(x + (w - z) / 2, iy, z, z, 8, g_t.acc); q.text(t.name.empty() ? L"?" : cap(t.name.substr(0, 1)), x, iy, w, z, 15, g_t.onAcc, true, 1); }
+            if (t.zestaw) { Bitmap* c = getIcon(t.icon2, is); double s = 21; if (c) taskIcon(q, c, x + w / 2 - 1, cy - 1, s, air || g_t.dark); if (b) taskIcon(q, b, x + w / 2 - s + 1, cy - s + 1, s, air || g_t.dark); }
+            else if (b) taskIcon(q, b, x + (w - z) / 2, iy, z, air || g_t.dark); else { q.rr(x + (w - z) / 2, iy, z, z, 8, g_t.acc); q.text(t.name.empty() ? L"?" : cap(t.name.substr(0, 1)), x, iy, w, z, 15, g_t.onAcc, true, 1); }
             if (!t.w.empty()) { double dw = act ? 18 : t.w.size() > 1 ? 10 : 5; q.rr(x + (w - dw) / 2, by + bh - 4, dw, 3, 1.5, act || t.flash ? acc : dim); } break; }
         case B_MORE: q.icon(I_DOTS, x + (w - 20) / 2, cy - 10, 20, ink, false, 3); break;
         case B_CAP: {
@@ -521,12 +522,25 @@ static int popup(HMENU m, int x) { // x: srodek elementu na ekranie
 }
 static ws menuText(ws s) { ws r; if (s.size() > 60) s = s.substr(0, 57) + L"..."; for (wchar_t c : s) { r += c; if (c == '&') r += c; } return r; }
 static void focusWin(HWND h) { if (IsIconic(h)) ShowWindowAsync(h, SW_RESTORE); SetForegroundWindow(h); }
-static void launch(const Task& t) { if (!t.launch.empty()) run(t.launch); }
+#include "zestaw.h"
+static void launch(const Task& t) { if (t.zestaw) zestawOtworz(t.launch); else if (!t.launch.empty()) run(t.launch); }
+static void zestawMenu(const Task& t, int x) {
+    HMENU m = CreatePopupMenu(); AppendMenuW(m, 0, 1, menuText(t.name).c_str()); AppendMenuW(m, 0, 2, T(L"Zamień strony")); AppendMenuW(m, 0, 3, T(L"Odepnij od paska"));
+    int c = popup(m, x); if (c == 1) launch(t); if (c != 2 && c != 3) return;
+    ws a, b; auto i = std::find(g_s.pins.begin(), g_s.pins.end(), t.launch); if (i == g_s.pins.end() || !zestawCzesci(t.launch, a, b)) return;
+    if (c == 3) g_s.pins.erase(i); else *i = L"zestaw:" + b + L"|" + a;
+    saveCfg(); rescan(); barDraw();
+}
 static void taskMenu(size_t n, int x, bool all) { // all: prawy przycisk, z przypinaniem i zamykaniem
     if (n >= g_tasks.size()) return;
-    Task t = g_tasks[n]; HMENU m = CreatePopupMenu(); for (size_t i = 0; i < t.w.size() && i < 30; i++) AppendMenuW(m, t.w[i] == GetForegroundWindow() ? MF_CHECKED : 0, 100 + i, menuText(titleOf(t.w[i])).c_str());
-    if (all) { if (!t.w.empty()) AppendMenuW(m, MF_SEPARATOR, 0, 0); if (!t.launch.empty()) { AppendMenuW(m, 0, 1, (t.w.empty() ? menuText(t.name) : ws(T(L"Nowe okno"))).c_str()); AppendMenuW(m, 0, 2, T(L"Uruchom jako administrator")); AppendMenuW(m, 0, 3, t.pin ? T(L"Odepnij od paska") : T(L"Przypnij do paska")); } if (!t.w.empty()) AppendMenuW(m, 0, 4, t.w.size() > 1 ? T(L"Zamknij wszystkie okna") : T(L"Zamknij okno")); }
-    int c = popup(m, x); if (c >= 100 && c - 100 < (int)t.w.size()) focusWin(t.w[c - 100]); else if (c == 1) launch(t); else if (c == 2) run(t.launch, L"runas");
+    Task t = g_tasks[n]; if (t.zestaw) { zestawMenu(t, x); return; } std::vector<Task> inne; HMENU m = CreatePopupMenu(); for (size_t i = 0; i < t.w.size() && i < 30; i++) AppendMenuW(m, t.w[i] == GetForegroundWindow() ? MF_CHECKED : 0, 100 + i, menuText(titleOf(t.w[i])).c_str());
+    if (all) { if (!t.w.empty()) AppendMenuW(m, MF_SEPARATOR, 0, 0); if (!t.launch.empty()) { AppendMenuW(m, 0, 1, (t.w.empty() ? menuText(t.name) : ws(T(L"Nowe okno"))).c_str()); AppendMenuW(m, 0, 2, T(L"Uruchom jako administrator"));
+        for (auto& o : g_tasks) if (!o.zestaw && !o.launch.empty() && o.key != t.key && inne.size() < 40) inne.push_back(o);
+        if (!inne.empty()) { HMENU s = CreatePopupMenu(); for (size_t i = 0; i < inne.size(); i++) AppendMenuW(s, 0, 200 + i, menuText(inne[i].name).c_str()); AppendMenuW(m, MF_POPUP, (UINT_PTR)s, T(L"Otwieraj obok siebie z")); }
+         AppendMenuW(m, 0, 3, t.pin ? T(L"Odepnij od paska") : T(L"Przypnij do paska")); } if (!t.w.empty()) AppendMenuW(m, 0, 4, t.w.size() > 1 ? T(L"Zamknij wszystkie okna") : T(L"Zamknij okno")); }
+    int c = popup(m, x);
+    if (c >= 200 && c - 200 < (int)inne.size()) { ws p = L"zestaw:" + t.launch + L"|" + inne[c - 200].launch; if (std::find(g_s.pins.begin(), g_s.pins.end(), p) == g_s.pins.end()) g_s.pins.push_back(p); saveCfg(); rescan(); barDraw(); zestawOtworz(p); return; }
+    if (c >= 100 && c - 100 < (int)t.w.size()) focusWin(t.w[c - 100]); else if (c == 1) launch(t); else if (c == 2) run(t.launch, L"runas");
     else if (c == 3) { auto i = std::find(g_s.pins.begin(), g_s.pins.end(), t.launch); if (t.pin) { if (i != g_s.pins.end()) g_s.pins.erase(i); } else if (i == g_s.pins.end()) g_s.pins.push_back(t.launch); saveCfg(); rescan(); barDraw(); } else if (c == 4) for (HWND h : t.w) PostMessageW(h, WM_SYSCOMMAND, SC_CLOSE, 0);
 }
 static void moreMenu(int x) { HMENU m = CreatePopupMenu(); for (size_t i = g_shown; i < g_tasks.size(); i++) AppendMenuW(m, 0, 100 + i, menuText(g_tasks[i].w.empty() ? g_tasks[i].name : titleOf(g_tasks[i].w[0])).c_str()); int c = popup(m, x); if (c >= 100 && c - 100 < (int)g_tasks.size()) { auto& t = g_tasks[c - 100]; if (t.w.empty()) launch(t); else focusWin(t.w[0]); } }
@@ -590,7 +604,7 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_TIMER:
         if (w == 1) { static int n = 0; n++; fullCheck(); kolSync(); if (g_kol.on) { HWND f = GetForegroundWindow(); if (f && f != g_kolFg) kolZdarzenie(EVENT_SYSTEM_FOREGROUND, f); if (n % 3 == 0) EnumWindows(kolKazde, 0); } if (g_real && IsWindow(g_real)) { if (IsWindowVisible(g_real)) ShowWindowAsync(g_real, SW_HIDE); } else if (realTray()) { takeOver(); SetTimer(h, 3, 1500, 0); } if (FindWindowW(L"Shell_TrayWnd", 0) != g_host) SetWindowPos(g_host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); if (n % 3 == 0) { trayPrune(); trayAsk(g_tbCreated); if (g_trayDirty) { g_trayDirty = false; barDraw(); } if (g_s.multi) secTrays(false); barsEach([] { if (!g_full) workCheck(); }); if (rescan()) barDraw(); } if (n % 1800 == 0 && has(W_WEA)) loadWeather(false); static ws clock; ws c = timeText(); if (c != clock) { clock = c; if (g_panel == P_DAY && !g_city) panelDraw(); } tmTick(); barMaybe(); heroTick(); }
-        else if (w == 5) heroDraw(); else if (w == 7) clTick(); else if (w == 8) clFocus(); else if (w == 2) { KillTimer(h, 2); if (rescan()) barDraw(); } else if (w == 3) { KillTimer(h, 3); place(); } else if (w == 4) { KillTimer(h, 4); fullCheck(); rescan(); barDraw(); } return 0;
+        else if (w == 10) zestawTick(); else if (w == 5) heroDraw(); else if (w == 7) clTick(); else if (w == 8) clFocus(); else if (w == 2) { KillTimer(h, 2); if (rescan()) barDraw(); } else if (w == 3) { KillTimer(h, 3); place(); } else if (w == 4) { KillTimer(h, 4); fullCheck(); rescan(); barDraw(); } return 0;
     case WM_ICONOK: { auto* r = (IconRes*)l; g_icons[r->key] = r->bmp; delete r; barDraw(); swDraw(); return 0; }
     case WM_SYS: { if (w == 1) { if (g_trayDirty) { g_trayDirty = false; barDraw(); if (g_panel == P_TRAY) panelDraw(); } return 0; } static int v = -2, mu = -1; if (v != -2 && (v != g_vol || mu != g_mut) && g_vol >= 0) { g_volUntil = GetTickCount64() + 1600; SetTimer(g_bar.h, 6, 1650, 0); } v = g_vol; mu = g_mut; barMaybe(); if (g_panel == P_MIX && g_zdrag < 0) mixTake(); if (g_panel == P_QUICK || g_panel == P_HW || g_panel == P_MIX || (g_panel == P_DAY && !g_city)) if (g_zdrag < 0) panelDraw(); return 0; }
     case WM_AD: { auto* a = (AdRes*)l; g_adBusy = false; if (!a->ad.id.empty()) { delete g_ad.pic; g_ad = *a; } else delete a->pic; delete a; if (g_panel == P_SET) panelDraw(); return 0; }

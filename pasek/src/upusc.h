@@ -7,7 +7,7 @@ static ws argQuote(const ws& s) { // jeden parametr dla programu, wedlug zasad C
     ws r = L"\""; size_t b = 0; for (wchar_t c : s) { if (c == L'\\') { b++; continue; } r.append(c == L'"' ? b * 2 + 1 : b, L'\\'); b = 0; r += c; } r.append(b * 2, L'\\'); return r + L"\"";
 }
 static ws dropArgs(const std::vector<ws>& f) { ws r; for (auto& x : f) { ws a = argQuote(x); if (r.size() + a.size() > 30000) return L""; r += (r.empty() ? L"" : L" ") + a; } return r; }
-static bool dropCan(const Task& t) { return !t.launch.empty() && !isFolder(t); } // na folderze plik nie ma czego otworzyc; mozna go upuscic w wysunietym oknie
+static bool dropCan(const Task& t) { return !t.launch.empty() && !t.zestaw && !isFolder(t); } // na folderze plik nie ma czego otworzyc; mozna go upuscic w wysunietym oknie
 static bool openPackaged(const ws& id, const std::vector<ws>& f) { // aplikacje ze Sklepu
     IApplicationActivationManager* m = 0; bool ok = false; if (FAILED(CoCreateInstance(CLSID_ApplicationActivationManager, 0, CLSCTX_ALL, IID_PPV_ARGS(&m)))) return false;
     std::vector<LPITEMIDLIST> v; for (auto& x : f) { LPITEMIDLIST p = 0; if (SUCCEEDED(SHParseDisplayName(x.c_str(), 0, &p, 0, 0)) && p) v.push_back(p); }
